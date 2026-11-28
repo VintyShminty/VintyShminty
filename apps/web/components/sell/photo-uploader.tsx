@@ -172,6 +172,24 @@ function PhotoViewer({
  * place is the cover), or use the move earlier and later buttons. A click on the picture opens it full size.
  */
 /** The three photo tips a first time seller sees in the empty box (D-067). */
+/** Set once the photo example has been seen in this browser, so it never comes back (D-067). */
+const GUIDE_SEEN_KEY = "basta-photo-guide-seen";
+const guideWasSeen = (): boolean => {
+  try {
+    return window.localStorage.getItem(GUIDE_SEEN_KEY) === "1";
+  } catch {
+    // Storage can be blocked. The example then shows once per visit, as before.
+    return false;
+  }
+};
+const rememberGuideSeen = () => {
+  try {
+    window.localStorage.setItem(GUIDE_SEEN_KEY, "1");
+  } catch {
+    // Not remembered, the example shows again next visit.
+  }
+};
+
 const FIRST_TIPS = [
   { key: "upright", icon: Smartphone },
   { key: "wholeItem", icon: Shirt },
@@ -211,11 +229,15 @@ export function PhotoUploader({
   const [viewing, setViewing] = useState<number | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [over, setOver] = useState<number | "area" | null>(null);
-  // A first time seller sees the photo example once per visit to the form before the file picker (D-067).
+  // A first time seller sees the photo example once before the file picker, remembered in this browser (D-067).
   const [guide, setGuide] = useState<"hidden" | "showing" | "seen">("hidden");
   const pickFiles = () => {
-    if (firstTips && guide === "hidden") setGuide("showing");
+    if (firstTips && guide === "hidden" && !guideWasSeen()) setGuide("showing");
     else input.current?.click();
+  };
+  const closeGuide = () => {
+    setGuide("seen");
+    rememberGuideSeen();
   };
   const [announce, setAnnounce] = useState("");
   const remaining = maxPhotos - photos.length;
@@ -351,10 +373,10 @@ export function PhotoUploader({
         <PhotoGuide
           open={guide === "showing"}
           onDone={() => {
-            setGuide("seen");
+            closeGuide();
             input.current?.click();
           }}
-          onClose={() => setGuide("seen")}
+          onClose={closeGuide}
         />
       ) : null}
       {photos.length === 0 ? (

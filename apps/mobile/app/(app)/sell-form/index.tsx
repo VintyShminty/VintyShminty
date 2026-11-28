@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   attributeMode,
   categoryTrail,
+  conditionKind,
   conditionWords,
   findCategory,
   LISTING_COLOURS_MAX,
@@ -340,7 +341,11 @@ export default function SellForm() {
           />
           <Input
             label={t("sell.descriptionLabel")}
-            placeholder={t("sell.descriptionPlaceholder")}
+            placeholder={t(
+              category && conditionKind(category) !== "worn"
+                ? "sell.descriptionPlaceholderObject"
+                : "sell.descriptionPlaceholder",
+            )}
             value={values.description}
             onChangeText={(description) => {
               set({ description });

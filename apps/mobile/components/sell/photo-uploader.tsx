@@ -28,8 +28,12 @@ import {
 } from "@/lib/listing-photos";
 import { movePhoto } from "@/lib/move-photo";
 import { useIsRtl } from "@/lib/rtl";
+import { readPref, writePref } from "@/lib/secure-prefs";
 import { newPhotoId, type SellPhoto, useSellStore } from "@/lib/sell-store";
 import { cn } from "@/lib/utils";
+
+/** Set once the photo example has been seen on this phone, so it never comes back (D-067). */
+const GUIDE_SEEN_PREF = "sell.photoGuideSeen";
 
 const GAP = 8;
 const SIDE = 16;
@@ -106,23 +110,27 @@ function PhotoUploader({
     }
   };
 
-  // A first time seller sees the photo example once per visit to the form before the photo choices (D-067).
+  // A first time seller sees the photo example once before the photo choices, remembered on this phone (D-067).
   const [guide, setGuide] = useState<"hidden" | "showing" | "seen">("hidden");
+  const closeGuide = () => {
+    setGuide("seen");
+    writePref(GUIDE_SEEN_PREF, "1");
+  };
   const chooseSource = () => {
     if (remaining <= 0) return;
-    if (firstTips && guide === "hidden") {
+    if (firstTips && guide === "hidden" && readPref(GUIDE_SEEN_PREF) !== "1") {
       setGuide("showing");
       return;
     }
     sourceRef.current?.present();
   };
   const guideDone = () => {
-    setGuide("seen");
+    closeGuide();
     // Let the example slide away before the photo choices come up.
     setTimeout(() => sourceRef.current?.present(), 350);
   };
   const photoGuide = firstTips ? (
-    <PhotoGuide visible={guide === "showing"} onDone={guideDone} onClose={() => setGuide("seen")} />
+    <PhotoGuide visible={guide === "showing"} onDone={guideDone} onClose={closeGuide} />
   ) : null;
 
   // Our own sheet, not the system alert, so it looks the same on iPhone and Android.

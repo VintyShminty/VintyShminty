@@ -6,6 +6,7 @@ import {
   type CategoryNode,
   categoryGuesses,
   categoryTrail,
+  conditionKind,
   conditionWords,
   findCategory,
   formatPrice,
@@ -531,7 +532,11 @@ export function SellForm({
             />
             <DescriptionField
               label={t("sell.descriptionLabel")}
-              placeholder={t("sell.descriptionPlaceholder")}
+              placeholder={t(
+                category && conditionKind(category) !== "worn"
+                  ? "sell.descriptionPlaceholderObject"
+                  : "sell.descriptionPlaceholder",
+              )}
               value={values.description}
               onChange={(description) => set({ description }, "description")}
               error={err("description")}
