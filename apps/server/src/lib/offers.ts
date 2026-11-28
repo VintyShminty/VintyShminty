@@ -1,4 +1,4 @@
-import { conversations, listings, offers, orders } from "@vinty/db";
+import { conversations, listings, offers, orders, profiles } from "@vinty/db";
 import {
   canOfferActorTransition,
   canOfferTransition,
@@ -8,7 +8,7 @@ import {
   type OfferQuota,
   type OfferStatus,
 } from "@vinty/shared";
-import { and, count, eq, gt, lte, ne, or, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, lte, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { isSellerAway } from "./away.js";
 import { ApiError } from "./errors.js";
@@ -300,6 +300,16 @@ export async function answerOffer(
     (await isBlockedBetween(app, userId, otherId))
   ) {
     throw new ApiError(403, "blocked", "You cannot answer this person");
+  }
+  // Closing an account wipes its blocks, so a closed account is checked by itself: its offer can still be
+  // declined or run out, but nothing is reserved for, or countered to, someone who is gone.
+  if (answer.event === "accept" || answer.event === "counter") {
+    const [gone] = await app.db
+      .select({ userId: profiles.userId })
+      .from(profiles)
+      .where(and(eq(profiles.userId, otherId), isNotNull(profiles.deletedAt)))
+      .limit(1);
+    if (gone) throw new ApiError(403, "blocked", "You cannot answer this person");
   }
   const conversation = await requireParty(app, offer.conversationId, userId);
   const settings = await loadOrderSettings(app.db);

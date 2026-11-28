@@ -910,6 +910,7 @@ Proposals, not rules, until explicitly promoted above.
 - **Trade-off:** This replaces the 2026-10-16 choice that a corner fades at the normal speed. Someone who shops two groups and answered only one has to keep showing interest in the other, or switch it on in Shopping preferences. With few items in a person's group, the top of Home repeats more.
 - **Implementation:** `docs/plans/home-feed.md` sections 18 and 19 (with measurements). `PILES.group`, `OTHER_GROUP_MINUS`, `CORNER_HALF_LIFE_DAYS` and `CORNER_KEEP_PER_POINT` in `packages/shared/src/recommendations.ts`, `apps/server/src/lib/feed.ts`, `lib/events.ts` (`forgetOtherGroups`, `recordEvents`), `routes/events.ts`.
 - **Update 2026-11-27:** The first answer rule never ran for people who answered before it went live, so a one-time cleanup (migration `0018_forget_other_groups_once.sql`, `docs/plans/home-feed.md` section 20) does it once for everyone with an answer.
+- **Update 2026-11-28:** Switching a group off in Shopping preferences, while another stays on, now forgets that group's category taste straight away (Eden). Before, the result depended on which switch was tapped first. Adding a group, or switching the last one off, still forgets nothing (`docs/plans/home-feed.md` section 18.3).
 - **References:** D-048, D-022
 
 ### D-067 : First time sellers get three photo tips and a drawn photo example

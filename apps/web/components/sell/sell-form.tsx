@@ -314,6 +314,8 @@ export function SellForm({
     brandName: values.brand?.name ?? null,
     sizeLabel: sizeLabel ?? null,
     conditionSlug: condition?.slug ?? null,
+    // The card picks its condition words from the category, the same as the slider above (D-063).
+    categoryId: values.categoryId ?? null,
     priceMinor: priceMinor ?? 0,
     buyerPriceMinor: buyerMinor ?? priceMinor ?? 0,
     previousPriceMinor: null,

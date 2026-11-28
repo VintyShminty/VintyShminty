@@ -810,6 +810,50 @@ describe.skipIf(!databaseUrl)("discovery", () => {
       expect((await lines()).some(inWomen)).toBe(true);
     });
 
+    it("forgets a group when it is switched off, whichever switch is tapped first", async () => {
+      const hila = await signUpTestUser(ctx, "hila", createdIds);
+      const answer = (shopsFor: string[]) =>
+        ctx.app.inject({
+          method: "PUT",
+          url: "/v1/me/personalisation/shops-for",
+          headers: bearer(hila.token),
+          payload: { shopsFor },
+        });
+      const heart = (id: string) =>
+        ctx.app.inject({ method: "PUT", url: `/v1/listings/${id}/favourite`, headers: bearer(hila.token) });
+      const lines = () =>
+        ctx.database.db
+          .select({ feature: userAffinities.feature, key: userAffinities.featureKey })
+          .from(userAffinities)
+          .where(eq(userAffinities.userId, hila.id));
+      const groupIdOf = (l: { feature: string; key: string }) =>
+        l.feature === "category" || l.feature === "parent_category"
+          ? (categoryTrail(reference.categories, l.key)[0]?.id ?? l.key)
+          : null;
+      const menId = reference.categories.find((c) => c.slug === "men")?.id;
+
+      // She shops Women, builds women's taste, and knowingly opens one men's corner.
+      expect((await answer(["women"])).statusCode).toBe(200);
+      expect((await heart(womensItem.id)).statusCode).toBeLessThan(300);
+      expect((await heart(mensItem.id)).statusCode).toBeLessThan(300);
+      expect((await lines()).some((l) => groupIdOf(l) === womenId)).toBe(true);
+
+      // Adding a group forgets nothing.
+      expect((await answer(["women", "men"])).statusCode).toBe(200);
+      expect((await lines()).some((l) => groupIdOf(l) === womenId)).toBe(true);
+
+      // Men on first, Women off second: the women's taste goes, the men's stays, and so does the brand.
+      expect((await answer(["men"])).statusCode).toBe(200);
+      const after = await lines();
+      expect(after.some((l) => groupIdOf(l) === womenId)).toBe(false);
+      expect(after.some((l) => groupIdOf(l) === menId)).toBe(true);
+      expect(after.some((l) => l.feature === "brand")).toBe(true);
+
+      // Switching the last group off deletes nothing, so a slip of the finger can be undone.
+      expect((await answer([])).statusCode).toBe(200);
+      expect((await lines()).some((l) => groupIdOf(l) === menId)).toBe(true);
+    });
+
     it("learns only the corner when the person hearts something outside their groups", async () => {
       const res = await ctx.app.inject({
         method: "PUT",

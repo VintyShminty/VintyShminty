@@ -21,6 +21,7 @@ import {
   hiddenListSchema,
   hideInputSchema,
   idSchema,
+  ONBOARDING_PICKS,
   onboardingPicksSchema,
   shopsForSchema,
 } from "@vinty/shared";
@@ -294,11 +295,15 @@ const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       .insert(userSettings)
       .values({ userId, shopsFor })
       .onConflictDoUpdate({ target: userSettings.userId, set: { shopsFor } });
-    // Only a first answer forgets. Each tap on the settings screen saves, so changing an answer must not erase a
-    // group's taste by a slip of the finger: a group that was dropped fades by itself.
-    if ((before?.shopsFor.length ?? 0) === 0 && shopsFor.length > 0) {
+    // A first answer forgets every group that was not picked. Later, switching one group off forgets that group
+    // only (Eden, 2026-11-28), so Home follows the switches whichever is tapped first. Switching the last group
+    // off deletes nothing: there are no "other groups" without an answer, and a slip can be undone.
+    const had = before?.shopsFor ?? [];
+    const dropped = had.filter((g) => !(shopsFor as readonly string[]).includes(g));
+    if (shopsFor.length > 0 && (had.length === 0 || dropped.length > 0)) {
       const reference = await app.reference.get();
-      await forgetOtherGroups(db, userId, reference.categories, shopsFor);
+      const keep = had.length === 0 ? shopsFor : ONBOARDING_PICKS.filter((g) => !dropped.includes(g));
+      await forgetOtherGroups(db, userId, reference.categories, keep);
     }
     // The next Home starts a fresh list with the new groups.
     await db.delete(feedSnapshots).where(eq(feedSnapshots.userId, userId));
