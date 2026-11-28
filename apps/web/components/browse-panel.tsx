@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { shopsForSchema } from "@vinty/shared";
+import { recallSide, rememberSide, shopsForSchema } from "@vinty/shared";
 import { ChevronDown, LayoutGrid } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -50,7 +50,9 @@ export function BrowsePanel({ sides }: { sides: BrowseSide[] }) {
   const ordered = menFirst
     ? [...sides.filter((s) => s.key === "men"), ...sides.filter((s) => s.key !== "men")]
     : sides;
-  const side = sides.some((s) => s.key === saved) ? (saved as string) : (ordered[0]?.key ?? "women");
+  // Someone else's last tap on this browser does not count (see `recallSide`).
+  const mine = recallSide(saved, viewer?.id ?? null);
+  const side = sides.some((s) => s.key === mine) ? (mine as string) : (ordered[0]?.key ?? "women");
 
   useEffect(() => {
     try {
@@ -61,9 +63,10 @@ export function BrowsePanel({ sides }: { sides: BrowseSide[] }) {
   }, []);
 
   const choose = (next: string) => {
-    setSaved(next);
+    const value = rememberSide(viewer?.id ?? null, next);
+    setSaved(value);
     try {
-      window.localStorage.setItem(SIDE_KEY, next);
+      window.localStorage.setItem(SIDE_KEY, value);
     } catch {
       // Not remembered, the chips still work for this visit.
     }

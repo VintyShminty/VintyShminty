@@ -172,6 +172,20 @@ export const BROWSE_ROOT_SIDES = [
 ] as const;
 export type BrowseRootSide = (typeof BROWSE_ROOT_SIDES)[number];
 
+/**
+ * The side chosen last is remembered on the device (D-052, D-065) together with whose choice it was, so the next
+ * person to sign in on the same browser or phone starts from their own account instead of someone else's last tap.
+ */
+export const rememberSide = (userId: string | null, side: string): string => `${userId ?? ""}:${side}`;
+
+/** The remembered side when it belongs to this person (or to nobody, for a visitor). An older value with no owner counts for anyone. */
+export function recallSide(saved: string | null, userId: string | null): string | null {
+  if (!saved) return null;
+  const at = saved.lastIndexOf(":");
+  if (at < 0) return saved;
+  return saved.slice(0, at) === (userId ?? "") ? saved.slice(at + 1) : null;
+}
+
 /** Men's tiles that need their own fallback picture, because the shared one shows a woman or a woman's item. */
 const MEN_PHOTOS: Record<string, string> = {
   coats: "24-coat.jpg",

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { recallSide, rememberSide } from "@vinty/shared";
 import { useRouter, useScrollToTop } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +11,7 @@ import { SearchBar } from "@/components/search-bar";
 import { Chip } from "@/components/ui/chip";
 import { Screen } from "@/components/ui/screen";
 import { Text } from "@/components/ui/text";
+import { authClient } from "@/lib/auth-client";
 import { useTileCovers } from "@/lib/browse-covers";
 import { type BrowseGender, restFor, type SideTile, tilesFor } from "@/lib/browse-tiles";
 import { categoryIcon } from "@/lib/category-icons";
@@ -19,9 +21,9 @@ import { readPref, writePref } from "@/lib/secure-prefs";
 
 const GENDER_PREF = "browse.gender";
 
-/** The side chosen last on this phone, or null when nothing is remembered yet. */
-const savedGender = (): BrowseGender | null => {
-  const saved = readPref(GENDER_PREF);
+/** The side this person chose last on this phone, or null when nothing of theirs is remembered. */
+const savedGender = (userId: string | null): BrowseGender | null => {
+  const saved = recallSide(readPref(GENDER_PREF), userId);
   return saved === "women" || saved === "men" ? saved : null;
 };
 
@@ -81,18 +83,24 @@ export default function Browse() {
   const picks = useQuery(shopsForQuery()).data?.shopsFor ?? [];
   const menFirst = picks.includes("men") && !picks.includes("women");
   const genders: BrowseGender[] = menFirst ? ["men", "women"] : ["women", "men"];
-  const [saved, setSaved] = useState<BrowseGender | null>(savedGender);
-  const gender = saved ?? genders[0] ?? "women";
+  // Someone else's last tap on this phone does not count.
+  const me = authClient.useSession().data?.user.id ?? null;
+  const [chosen, setChosen] = useState<BrowseGender | null>(null);
+  const remembered = useMemo(() => savedGender(me), [me]);
+  const gender = chosen ?? remembered ?? genders[0] ?? "women";
   const tiles = useMemo(() => tilesFor(gender), [gender]);
   const rest = useMemo(() => restFor(gender), [gender]);
   // The main ten first, then the rest, in one list so covers never repeat.
   const all = useMemo(() => [...tiles, ...rest], [tiles, rest]);
   const covers = useTileCovers(gender, all, true);
 
-  const choose = useCallback((next: BrowseGender) => {
-    setSaved(next);
-    writePref(GENDER_PREF, next);
-  }, []);
+  const choose = useCallback(
+    (next: BrowseGender) => {
+      setChosen(next);
+      writePref(GENDER_PREF, rememberSide(me, next));
+    },
+    [me],
+  );
   const open = (tile: SideTile) =>
     router.push({
       pathname: "/browse/tile",
