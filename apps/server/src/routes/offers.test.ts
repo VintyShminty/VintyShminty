@@ -185,6 +185,27 @@ describe.skipIf(!databaseUrl)("offers", () => {
   });
 
   describe("answering", () => {
+    it("an offer from a closed account can be declined, never accepted or countered", async () => {
+      const { profiles } = await import("@vinty/db");
+      const { listingId, conversationId } = await chatAbout("closed buyer");
+      const offer = (await offerOn(conversationId, 7000)).json();
+      await db().update(profiles).set({ deletedAt: new Date() }).where(eq(profiles.userId, buyer.id));
+      try {
+        const accept = await call("POST", `/v1/offers/${offer.id}/accept`, seller.token);
+        expect(accept.statusCode).toBe(403);
+        expect(accept.json().error.code).toBe("blocked");
+        const counter = await call("POST", `/v1/offers/${offer.id}/counter`, seller.token, {
+          amountMinor: 8000,
+        });
+        expect(counter.statusCode).toBe(403);
+        const [listing] = await db().select().from(listings).where(eq(listings.id, listingId));
+        expect(listing?.status).toBe("active");
+        expect((await call("POST", `/v1/offers/${offer.id}/decline`, seller.token)).statusCode).toBe(200);
+      } finally {
+        await db().update(profiles).set({ deletedAt: null }).where(eq(profiles.userId, buyer.id));
+      }
+    });
+
     it("accept reserves the item for the buyer and updates the bubble", async () => {
       const { listingId, conversationId } = await chatAbout("accept");
       const offer = (await offerOn(conversationId, 7000)).json();

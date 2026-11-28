@@ -709,7 +709,7 @@ A fifth pile: the newest 200 items of the person's own shopping groups, whatever
 ### 18.3 A first answer forgets the other groups' category taste
 
 - When the answer goes from nothing to something (the question after sign up, or the first pick in Shopping preferences), the taste lines for categories of the groups that were not picked are deleted, the groups' own lines included (`forgetOtherGroups`). Brands, sellers, sizes, colours, price and style stay.
-- Only a first answer does this. The settings screens save on every tap, so changing an answer never deletes anything: a group that was dropped fades at the normal speed.
+- Since 2026-11-28 (Eden) switching one group off, while another stays on, forgets that group's category taste too, and only that group's. Before, only a first answer deleted anything, so "Women on, then Men off" kept the whole Men history as if it had been looked at on purpose, while "Men off, then Women on" cleared it. Adding a group forgets nothing. Switching the last group off forgets nothing either, so a slip can be undone by switching it back on.
 - A corner opened after answering is learned and kept as before (section 11.3).
 - Someone who answered before this change keeps their old lines. Clearing the answer and picking it again runs it for them.
 
