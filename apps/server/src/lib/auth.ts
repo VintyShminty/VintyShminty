@@ -257,6 +257,9 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
         allowedAttempts: 5,
         storeOTP: "hashed",
         sendVerificationOnSignUp: true,
+        // Codes confirm an email, reset a password and change an email. They never make a new account: neither the app
+        // nor the website signs up that way, and an account made by a code would skip the password and the owner alert.
+        disableSignUp: true,
         changeEmail: { enabled: true },
         async sendVerificationOTP({ email, otp, type }, ctx) {
           const language =

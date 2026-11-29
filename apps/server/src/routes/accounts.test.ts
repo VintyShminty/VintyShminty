@@ -234,6 +234,27 @@ describe.skipIf(!databaseUrl)("accounts", () => {
       expect(fresh.statusCode).toBe(200);
     });
 
+    it("never makes a new account from an emailed log in code", async () => {
+      const email = `nocode.${Date.now().toString(36)}@example.test`;
+      await ctx.app.inject({
+        method: "POST",
+        url: "/api/auth/email-otp/send-verification-otp",
+        payload: { email, type: "sign-in" },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // If a code was mailed anyway, even the right one must not create anybody.
+      const mailed = ctx.mailer.outbox.find((m) => m.to === email);
+      const otp = mailed ? await latestCode(ctx.mailer, email) : "123456";
+      const res = await ctx.app.inject({
+        method: "POST",
+        url: "/api/auth/sign-in/email-otp",
+        payload: { email, otp },
+      });
+      expect(res.statusCode).toBeGreaterThanOrEqual(400);
+      const rows = await ctx.database.db.select({ id: users.id }).from(users).where(eq(users.email, email));
+      expect(rows).toEqual([]);
+    });
+
     it("resets a forgotten password with the emailed code", async () => {
       const { person } = await signUp(newPerson("reset"));
       const request = await ctx.app.inject({
