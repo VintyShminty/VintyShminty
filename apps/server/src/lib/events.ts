@@ -190,7 +190,7 @@ function categoryDeltas(
 
 /** Adds the deltas to the person's taste sheet. Positive ones create or raise a line, negative ones only lower one. */
 export async function applyAffinityDeltas(
-  db: App["db"],
+  db: Pick<App["db"], "execute">,
   userId: string,
   deltas: AffinityDelta[],
   /** Category ids outside the person's groups: their lines fade at the quick corner speed (plan section 19). */
@@ -346,32 +346,38 @@ export async function recordEvents(app: App, userId: string, inputs: EventInput[
     }
     if (prepared.length === 0) return { recorded: 0, skipped };
 
-    const inserted = await app.db
-      .insert(userEvents)
-      .values(prepared.map((p) => p.row))
-      .onConflictDoNothing()
-      .returning({ id: userEvents.id });
-    const insertedIds = new Set(inserted.map((r) => r.id));
-    skipped += prepared.length - insertedIds.size;
-    const counted = prepared.filter((p) => insertedIds.has(p.id));
-    // Looking at your own groups lets the corners outside them drift away (plan section 19). It comes before the
-    // new points, so a look at a corner in the same batch counts in full.
-    const ownPoints = counted.reduce((n, p) => n + p.ownPoints, 0);
-    if (ownPoints > 0 && cornerIds.length > 0) {
-      await app.db
-        .update(userAffinities)
-        .set({ score: sql`${userAffinities.score} * ${CORNER_KEEP_PER_POINT ** ownPoints}::real` })
-        .where(
-          and(
-            eq(userAffinities.userId, userId),
-            inArray(userAffinities.feature, ["category", "parent_category"]),
-            inArray(userAffinities.featureKey, cornerIds),
-          ),
-        );
-    }
-    const deltas = counted.flatMap((p) => p.deltas);
-    if (deltas.length > 0) await applyAffinityDeltas(app.db, userId, deltas, new Set(cornerIds));
-    return { recorded: insertedIds.size, skipped };
+    // One transaction: the diary line and the taste it teaches are saved together or not at all. Saved apart, a
+    // failure in between would keep the diary line, and the resend would be skipped as a repeat, so the taste would
+    // never learn it.
+    const { recorded, repeats } = await app.db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(userEvents)
+        .values(prepared.map((p) => p.row))
+        .onConflictDoNothing()
+        .returning({ id: userEvents.id });
+      const insertedIds = new Set(inserted.map((r) => r.id));
+      const repeats = prepared.length - insertedIds.size;
+      const counted = prepared.filter((p) => insertedIds.has(p.id));
+      // Looking at your own groups lets the corners outside them drift away (plan section 19). It comes before the
+      // new points, so a look at a corner in the same batch counts in full.
+      const ownPoints = counted.reduce((n, p) => n + p.ownPoints, 0);
+      if (ownPoints > 0 && cornerIds.length > 0) {
+        await tx
+          .update(userAffinities)
+          .set({ score: sql`${userAffinities.score} * ${CORNER_KEEP_PER_POINT ** ownPoints}::real` })
+          .where(
+            and(
+              eq(userAffinities.userId, userId),
+              inArray(userAffinities.feature, ["category", "parent_category"]),
+              inArray(userAffinities.featureKey, cornerIds),
+            ),
+          );
+      }
+      const deltas = counted.flatMap((p) => p.deltas);
+      if (deltas.length > 0) await applyAffinityDeltas(tx, userId, deltas, new Set(cornerIds));
+      return { recorded: insertedIds.size, repeats };
+    });
+    return { recorded, skipped: skipped + repeats };
   } catch (err) {
     app.log.error({ err }, "could not record events");
     return { recorded: 0, skipped: inputs.length };
