@@ -931,7 +931,7 @@ Proposals, not rules, until explicitly promoted above.
 
 - **Date:** 2026-11-28
 - **Area:** Colours, top bar (app and website)
-- **Status:** Proposed, waiting for Eden's merge
+- **Status:** Merged (PR #184 for the bell dot and chat icon, PR #185 for the colour, 2026-11-28)
 - **Decision:** The lead colour changes from #2446A8 to the slightly darker #1E3B8F (same hue, less light). Everything that uses the accent follows: buttons, selected chips, prices, links, the unread dots, the login code emails and the server's own pages. The tints, the chip colours and the text colours stay as they are. In the same round: the bell shows a small dot under it when there is unread news instead of a number, and the website's chats icon is a speech bubble like the app's tab bar.
 - **Rationale:** Eden asked for a slightly darker blue after seeing it side by side with the old one.
 - **Trade-off:** The website tab icon and home screen icon are recoloured. The app icon, the splash screen and the Android icon background keep #2446A8 until the next Xcode build: they are part of the app's version code (fingerprint), so changing them now would stop over the air updates reaching the builds people have. Recolour `apps/mobile/assets/images` (icon, splash-icon, favicon, android-icon-background) and `android.adaptiveIcon.backgroundColor` in `app.json` together with that build.
@@ -942,7 +942,7 @@ Proposals, not rules, until explicitly promoted above.
 
 - **Date:** 2026-11-29
 - **Area:** Buying, offers, checkout, profile, item page (app, website and server)
-- **Status:** Built on `fix/profile-mismatches`, waiting for Eden's merge
+- **Status:** Merged (PR #188, 2026-11-29). Silent updates sent the same day to iPhone build 8 and the Android build of 2026-11-19
 - **Decision:** There is no reserved state. An item is for sale to everyone until the moment someone pays for it. Three things change. A seller can no longer set an item aside (the Reserved button, badge and profile chip are gone). An accepted offer promises the price for 24 hours and holds nothing, so anyone can still buy the item at the listed price first, and the offer then ends with "Offer ended, the item was sold". Opening checkout holds nothing, so several people can be paying for the same item and the first to pay gets it, the others' checkouts close with a note that someone else bought it first. A bundle is sold whole or not at all. Other people's sold items are no longer handed out by the server either (the Sold chip left their profiles in the round of 2026-11-28).
 - **Rationale:** Eden: "I don't want to have a reserved item feature at all. An item is always free until the moment someone buys it." It also ends the profile mismatch found in the audit of 2026-11-28, where the Listings number left out reserved items that the grid under it showed.
 - **Trade-off:** A buyer whose offer was accepted can lose the item to someone who pays the full price sooner. A buyer on the payment screen can lose it to a faster one. When real card payments arrive, the seconds between pressing Pay and the bank's answer still need an invisible lock so two people are never charged for one item (Eden agreed, 2026-11-29). Today's checkout is simulated and instant, and the pay step already lets only one payment through.

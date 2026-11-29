@@ -349,11 +349,11 @@ export type MoveOrder = (
 ) => Promise<void>;
 
 /**
- * Listings an admin may hide (a hidden one stays hidden) and remove. A sold or draft listing is left alone, and so is a
- * reserved one: an order in progress needs the listing to stay reserved until it completes.
+ * Listings an admin may hide (a hidden one stays hidden) and remove. A sold or draft listing is left alone. "reserved"
+ * is a state nothing sets any more (D-069): a row left in it from before is handled like one for sale.
  */
-const HIDEABLE = ["active", "hidden"];
-const REMOVABLE = ["active", "hidden"];
+const HIDEABLE = ["active", "reserved", "hidden"];
+const REMOVABLE = ["active", "reserved", "hidden"];
 
 /**
  * Applies an admin's decision to one Review item. Hiding or removing works only for a listing target and closes
@@ -399,11 +399,6 @@ export async function applyReviewAction(
       if (!listing) throw ApiError.conflict("This listing no longer exists. Use Mark handled");
       const next = action === "hide_listing" ? "hidden" : "removed";
       const allowed = action === "hide_listing" ? HIDEABLE : REMOVABLE;
-      if (listing.status === "reserved") {
-        throw ApiError.conflict(
-          "This listing is reserved for a buyer. Wait for the order to finish, or cancel it first",
-        );
-      }
       if (!allowed.includes(listing.status)) {
         throw ApiError.conflict(`A ${listing.status} listing cannot be ${next}. Use Mark handled`);
       }

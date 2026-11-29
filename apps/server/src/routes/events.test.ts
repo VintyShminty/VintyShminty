@@ -10,6 +10,7 @@ import {
 import { type CategoryNode, EVENTS_PER_MINUTE, type ReferenceData } from "@vinty/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { recordEvents } from "../lib/events.js";
 import { homeFeedPage } from "../lib/feed.js";
 import { cleanupFeedData, refreshPopularity } from "../lib/feed-jobs.js";
 import {
@@ -196,6 +197,30 @@ describe.skipIf(!databaseUrl)("home feed learning", () => {
       });
       expect(offer.statusCode, offer.body).toBe(201);
       expect(await eventRows(p.id, "offer")).toHaveLength(1);
+    });
+
+    it("saves the diary line and what it teaches together, so a failure halfway leaves nothing and a resend works", async () => {
+      const p = (await signUpTestUser(ctx, "fhalf", createdIds)) as Person;
+      const item = itemsA[0] as { id: string };
+      const clientEventId = crypto.randomUUID();
+      const send = () =>
+        recordEvents(ctx.app, p.id, [{ clientEventId, type: "favourite", listingId: item.id }]);
+      const db = ctx.database.db;
+      // Make the second half (writing the taste) fail on purpose.
+      await db.execute(
+        sql`alter table user_affinities add constraint test_block_new check (false) not valid`,
+      );
+      try {
+        expect(await send()).toMatchObject({ recorded: 0 });
+      } finally {
+        await db.execute(sql`alter table user_affinities drop constraint test_block_new`);
+      }
+      expect(await eventRows(p.id, "favourite")).toHaveLength(0);
+      // The app sends the same action again: now it counts, once.
+      expect(await send()).toMatchObject({ recorded: 1 });
+      expect(await eventRows(p.id, "favourite")).toHaveLength(1);
+      const taste = await db.select().from(userAffinities).where(eq(userAffinities.userId, p.id));
+      expect(taste.length).toBeGreaterThan(0);
     });
 
     it("does not learn from a person's own listing", async () => {
