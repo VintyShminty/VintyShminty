@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { settleBackground } from "../lib/background.js";
 import { buildTestApp, cleanupTestUsers, databaseUrl, newPerson, type TestContext } from "../test-helpers.js";
 
-// Runs only when DATABASE_URL points at a migrated local database (CI has none, so it is skipped there).
+// Runs only when DATABASE_URL points at a migrated local database, which the CI check job also starts.
 describe.skipIf(!databaseUrl)("owner alerts on Telegram", () => {
   let ctx: TestContext;
   const createdIds: string[] = [];

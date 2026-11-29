@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 
-// Runs only when DATABASE_URL is set (a migrated local database). CI has none, so it is skipped there.
+// Runs only when DATABASE_URL is set (a migrated local database, or the one the CI check job starts).
 const url = process.env.DATABASE_URL;
 
 describe.skipIf(!url)("database smoke test", () => {

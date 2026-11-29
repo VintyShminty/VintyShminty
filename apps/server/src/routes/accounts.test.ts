@@ -12,7 +12,7 @@ import {
   waitFor,
 } from "../test-helpers.js";
 
-// Runs only when DATABASE_URL points at a migrated local database (CI has none, so it is skipped there).
+// Runs only when DATABASE_URL points at a migrated local database, which the CI check job also starts.
 describe.skipIf(!databaseUrl)("accounts", () => {
   let ctx: TestContext;
   const createdIds: string[] = [];
