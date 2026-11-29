@@ -564,7 +564,7 @@ describe.skipIf(!databaseUrl)("admin Review list: AI listing check, report sorti
       ).toBe(400);
       expect((await db().select().from(reports).where(eq(reports.id, id)))[0]?.status).toBe("open");
 
-      // A reserved listing has an order in progress, so it is left alone.
+      // Nothing is reserved any more (D-069): a row left in that state from before is hidden like any item for sale.
       await db().update(listings).set({ status: "reserved" }).where(eq(listings.id, l1));
       const [onReserved] = await db()
         .insert(reports)
@@ -574,10 +574,8 @@ describe.skipIf(!databaseUrl)("admin Review list: AI listing check, report sorti
       expect(
         (await call("POST", `/v1/admin/review/${reservedId}/action`, admin.token, { action: "hide_listing" }))
           .statusCode,
-      ).toBe(409);
-      expect((await db().select().from(listings).where(eq(listings.id, l1)))[0]?.status).toBe("reserved");
-      await db().update(reports).set({ status: "dismissed" }).where(eq(reports.id, reservedId));
-      await db().update(listings).set({ status: "hidden" }).where(eq(listings.id, l1));
+      ).toBe(200);
+      expect((await db().select().from(listings).where(eq(listings.id, l1)))[0]?.status).toBe("hidden");
 
       const item = (
         await call("POST", `/v1/admin/review/${id}/action`, admin.token, { action: "dismiss", note: "Fine" })

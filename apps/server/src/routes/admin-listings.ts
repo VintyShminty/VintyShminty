@@ -331,7 +331,7 @@ export function registerAdminListingRoutes(app: FastifyInstance, { db, preHandle
       const row = await findListing(request.params.id);
       const { status, note } = request.body;
       if (row.status === status) return detail(row, adminId);
-      if (row.status === "sold" || row.status === "reserved") {
+      if (row.status === "sold") {
         throw new ApiError(409, "invalid_transition", `A ${row.status} listing cannot be changed here`);
       }
       await db.transaction(async (tx) => {

@@ -412,7 +412,7 @@ export type AdminUploadsPage = z.infer<typeof adminUploadsPageSchema>;
 // ---------------------------------------------------------------------------------------------------------------------
 // Edit any listing (admin Listings page)
 
-/** The states an admin can put someone else's listing into. Sold, reserved and draft listings are never moved by hand. */
+/** The states an admin can put someone else's listing into. Sold and draft listings are never moved by hand. */
 export const ADMIN_LISTING_STATUSES = ["active", "hidden", "removed"] as const;
 
 export const adminListingsQuerySchema = z.object({

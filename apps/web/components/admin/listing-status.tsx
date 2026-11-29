@@ -25,8 +25,8 @@ export function AdminListingStatus({ listing }: { listing: ListingDetail }) {
   const client = useQueryClient();
   const [status, setStatus] = useState<string>(listing.status);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  // Reserved and sold listings are in the middle of an order, so they are not moved by hand.
-  const locked = status === "reserved" || status === "sold";
+  // A sold listing belongs to an order, so it is not moved by hand.
+  const locked = status === "sold";
 
   const change = useMutation({
     mutationFn: (next: (typeof ADMIN_LISTING_STATUSES)[number]) =>
