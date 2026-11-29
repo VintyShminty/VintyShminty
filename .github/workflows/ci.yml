@@ -11,6 +11,27 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A throwaway Postgres for this run only, so the server and database tests really run here (without
+    # DATABASE_URL they skip themselves, which hid about 500 tests). The name and password are the same local
+    # development ones as docker-compose.yml and packages/db/.env.example, not a secret. Mail and photo storage are
+    # faked inside the tests, so nothing else is needed.
+    # Image: postgres 17, pinned by digest. Update the digest and this comment together.
+    services:
+      postgres:
+        image: postgres@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3 # 17
+        env:
+          POSTGRES_USER: vinty
+          POSTGRES_PASSWORD: vinty
+          POSTGRES_DB: vintyshminty
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vinty -d vintyshminty"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://vinty:vinty@localhost:5432/vintyshminty
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -21,6 +42,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      # The same two steps as pnpm db:reset on a fresh database: every table, then the reference and sample data
+      # the tests read.
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
       - run: pnpm test
 
   audit:
