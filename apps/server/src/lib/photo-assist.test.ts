@@ -198,6 +198,25 @@ describe("buildTextCatalog", () => {
     expect(text.conditions.get("Q2")).toBe("cond-good");
   });
 
+  it("gives each level its words for objects and books too", () => {
+    const [first, ...rest] = reference.conditions;
+    if (!first) throw new Error("the test reference has no conditions");
+    const withWords = {
+      ...reference,
+      conditions: [
+        {
+          ...first,
+          forObjects: { name: { en: "Brand new", he: "חדש" }, description: null },
+          forBooks: { name: { en: "New", he: "חדש" }, description: null },
+        },
+        ...rest,
+      ],
+    } as typeof reference;
+    const text = buildTextCatalog(withWords).text;
+    expect(text).toContain("Q1: New with tags (objects: Brand new, books: New), Never worn, tags attached");
+    expect(text).toContain("Q2: Good");
+  });
+
   it("leaves the photo catalog text without conditions, so its prompt cache holds", () => {
     expect(buildCatalog(reference).text).not.toContain("CONDITIONS");
     expect(buildCatalog(reference).text).toBe(

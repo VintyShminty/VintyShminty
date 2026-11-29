@@ -119,7 +119,14 @@ export function buildTextCatalog(reference: ReferenceData): TextCatalogCodes {
   reference.conditions.forEach((c, i) => {
     conditions.set(`Q${i + 1}`, c.id);
     const meaning = c.description?.en?.trim();
-    lines.push(`Q${i + 1}: ${c.name.en}${meaning ? `, ${meaning}` : ""}`);
+    // The same level has other words for things that are not worn (D-063), so "used" or "like new" on a lamp or a
+    // book lands on the right level too.
+    const others = [
+      c.forObjects?.name.en ? `objects: ${c.forObjects.name.en}` : null,
+      c.forBooks?.name.en ? `books: ${c.forBooks.name.en}` : null,
+    ].filter(Boolean);
+    const also = others.length > 0 ? ` (${others.join(", ")})` : "";
+    lines.push(`Q${i + 1}: ${c.name.en}${also}${meaning ? `, ${meaning}` : ""}`);
   });
   return { text: lines.join("\n"), categories, colours, conditions };
 }
