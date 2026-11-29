@@ -486,6 +486,10 @@ export async function transitionOrder(
   const run = await app.db.transaction(async (tx) => {
     const [locked] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update").limit(1);
     if (!locked) throw ApiError.notFound();
+    // Paying a checkout that was closed because someone else bought the item gets the plain answer: it is sold.
+    if (event === "pay" && locked.status === "cancelled" && locked.cancelReason === "item_unavailable") {
+      throw new ApiError(409, "listing_unavailable", "This item was just sold");
+    }
     const items = await tx
       .select()
       .from(orderItems)

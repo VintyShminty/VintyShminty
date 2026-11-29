@@ -243,6 +243,11 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
       expect(lost).toMatchObject({ status: "cancelled", cancelReason: "item_unavailable" });
       const late = await call("POST", `/v1/orders/${first}/pay`, buyer.token);
       expect(late.statusCode).toBe(409);
+      expect(late.json().error.code).toBe("listing_unavailable");
+      // Opening checkout again for it says the same, which is what the checkout screen reads as "sold".
+      const reopen = await buy({ listingId });
+      expect(reopen.statusCode).toBe(409);
+      expect(reopen.json().error.code).toBe("listing_unavailable");
       const note = await db()
         .select()
         .from(notifications)
@@ -267,7 +272,7 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
       ]);
       expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
       const loser = both.find((r) => r.statusCode === 409);
-      expect(["listing_unavailable", "invalid_transition"]).toContain(loser?.json().error.code);
+      expect(loser?.json().error.code).toBe("listing_unavailable");
       const paidRows = await db().select().from(payments).where(eq(payments.status, "succeeded"));
       const forThis = paidRows.filter((p) => [mine.json().id, theirs.json().id].includes(p.orderId));
       expect(forThis).toHaveLength(1);
@@ -949,6 +954,7 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
 
       const late = await call("POST", `/v1/orders/${order.json().id}/pay`, buyer.token);
       expect(late.statusCode).toBe(409);
+      expect(late.json().error.code).toBe("listing_unavailable");
       const [first] = await db().select().from(listings).where(eq(listings.id, a));
       const [second] = await db().select().from(listings).where(eq(listings.id, b));
       expect(first?.status).toBe("sold");
