@@ -107,7 +107,8 @@ function PhotoBubble({
 function systemText(message: Message, t: (key: string, options?: Record<string, unknown>) => string): string {
   const event = message.systemEvent;
   if (!event) return t("chat.system.other");
-  const payload = (message.payload ?? {}) as { amountMinor?: number };
+  const payload = (message.payload ?? {}) as { amountMinor?: number; reason?: string };
+  if (event === "offer_expired" && payload.reason === "sold") return t("chat.system.offer_expired_sold");
   if (event === "offer_accepted" && typeof payload.amountMinor === "number") {
     return t("chat.system.offer_acceptedAmount", { amount: formatMoney(payload.amountMinor, "ILS") });
   }

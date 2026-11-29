@@ -12,10 +12,12 @@ import {
   buyerPriceMinor,
   categoryTrail,
   conditionWords,
+  isForSale,
   type ListingDetail,
   type MyListingCard,
   type Photo,
   type ReferenceData,
+  shownStatus,
 } from "@vinty/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -77,7 +79,8 @@ export async function refreshSellerCounts(db: Db, userId: string): Promise<void>
   await db
     .update(profiles)
     .set({
-      activeListingCount: sql`(select count(*)::int from ${listings} where ${listings.sellerId} = ${userId} and ${listings.status} = 'active')`,
+      // 'reserved' is a leftover of before D-069 and counts as for sale, so the number matches the grid under it.
+      activeListingCount: sql`(select count(*)::int from ${listings} where ${listings.sellerId} = ${userId} and ${listings.status} in ('active', 'reserved'))`,
       soldCount: sql`(select count(*)::int from ${listings} where ${listings.sellerId} = ${userId} and ${listings.status} = 'sold')`,
     })
     .where(eq(profiles.userId, userId));
@@ -139,8 +142,7 @@ export async function loadListingDetail(
   ]);
   const isOwner = row.sellerId === viewerId;
   // The sticky bar buttons. Buying and offers are built in Milestones 4 and 5, these say who may see the buttons.
-  const heldForViewer = row.status === "reserved" && Boolean(viewerId) && row.reservedForUserId === viewerId;
-  const open = !isOwner && !seller?.holidayMode && (row.status === "active" || heldForViewer);
+  const open = !isOwner && !seller?.holidayMode && isForSale(row.status);
 
   const trail = row.categoryId ? categoryTrail(reference.categories, row.categoryId) : [];
   const leaf = trail.at(-1);
@@ -164,7 +166,7 @@ export async function loadListingDetail(
 
   return {
     id: row.id,
-    status: row.status,
+    status: shownStatus(row.status),
     title: row.title,
     brandName: row.brandName,
     sizeLabel: sizeRef?.label ?? null,
@@ -215,7 +217,7 @@ export async function loadListingDetail(
       isOwner,
       isFavourited: hearted.length > 0,
       canBuy: open,
-      canOffer: open && row.status === "active",
+      canOffer: open,
       conversationId: chat[0]?.id ?? null,
     },
   };
@@ -236,7 +238,7 @@ export function toMyCard(
 ): MyListingCard {
   return {
     id: row.id,
-    status: row.status,
+    status: shownStatus(row.status),
     title: row.title,
     brandName: row.brandName,
     sizeLabel: extra.sizeLabel,

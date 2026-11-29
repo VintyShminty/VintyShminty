@@ -2,7 +2,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useQuery } from "@tanstack/react-query";
 import type { ListingDetail } from "@vinty/shared";
 import { useRouter } from "expo-router";
-import { Bookmark, Check, Clock, Eye, EyeOff, Pencil, Trash2, Zap } from "lucide-react-native";
+import { Bookmark, Check, Eye, EyeOff, Pencil, Trash2, Zap } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, ScrollView, View } from "react-native";
@@ -29,12 +29,6 @@ function StatusNote({ listing }: { listing: ListingDetail }) {
   const { t } = useTranslation();
   const map = {
     draft: { variant: "neutral", icon: Pencil, label: t("listing.draft"), note: t("listing.draftNote") },
-    reserved: {
-      variant: "warning",
-      icon: Clock,
-      label: t("listing.reserved"),
-      note: t("listing.reservedNote"),
-    },
     hidden: { variant: "neutral", icon: EyeOff, label: t("listing.hidden"), note: t("listing.hiddenNote") },
     sold: { variant: "success", icon: Check, label: t("listing.sold"), note: t("listing.soldNote") },
   } as const;
@@ -91,7 +85,7 @@ export function OwnListingView({ id, placeholder }: { id: string; placeholder?: 
   const parcel = reference.data?.parcelSizes.find((p) => p.id === listing.parcelSizeId);
   const busy = status.isPending || remove.isPending;
 
-  const move = (next: "active" | "hidden" | "reserved" | "sold") => {
+  const move = (next: "active" | "hidden" | "sold") => {
     setBanner(null);
     status.mutate(
       { id: listing.id, status: next },
@@ -209,16 +203,6 @@ export function OwnListingView({ id, placeholder }: { id: string; placeholder?: 
               </Button>
             ) : null}
             {listing.status === "active" ? (
-              <Button variant="outline" size="lg" onPress={() => move("reserved")} disabled={busy}>
-                <Text>{t("listing.markReserved")}</Text>
-              </Button>
-            ) : null}
-            {listing.status === "reserved" ? (
-              <Button variant="outline" size="lg" onPress={() => move("active")} disabled={busy}>
-                <Text>{t("listing.unreserve")}</Text>
-              </Button>
-            ) : null}
-            {listing.status === "active" ? (
               <Button variant="outline" size="lg" onPress={() => move("hidden")} disabled={busy}>
                 <Text>{t("listing.hide")}</Text>
               </Button>
@@ -228,7 +212,7 @@ export function OwnListingView({ id, placeholder }: { id: string; placeholder?: 
                 <Text>{t("listing.unhide")}</Text>
               </Button>
             ) : null}
-            {listing.status === "active" || listing.status === "reserved" ? (
+            {listing.status === "active" ? (
               <Button variant="outline" size="lg" onPress={confirmSold} disabled={busy}>
                 <Text>{t("listing.markSold")}</Text>
               </Button>

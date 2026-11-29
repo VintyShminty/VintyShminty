@@ -938,6 +938,17 @@ Proposals, not rules, until explicitly promoted above.
 - **Implementation:** `accent` in `packages/design/tokens.js`, `apps/server/src/lib/emails.ts`, `apps/server/src/lib/auth-error-page.ts`, `apps/web/app/icon.png` and `apple-icon.png`. Bell dot in `apps/web/components/inbox/inbox-link.tsx` and `apps/mobile/app/(app)/(tabs)/(home)/index.tsx`.
 - **References:** D-060, D-053
 
+### D-069 : Nothing is ever reserved, an item is for sale until someone pays
+
+- **Date:** 2026-11-29
+- **Area:** Buying, offers, checkout, profile, item page (app, website and server)
+- **Status:** Built on `fix/profile-mismatches`, waiting for Eden's merge
+- **Decision:** There is no reserved state. An item is for sale to everyone until the moment someone pays for it. Three things change. A seller can no longer set an item aside (the Reserved button, badge and profile chip are gone). An accepted offer promises the price for 24 hours and holds nothing, so anyone can still buy the item at the listed price first, and the offer then ends with "Offer ended, the item was sold". Opening checkout holds nothing, so several people can be paying for the same item and the first to pay gets it, the others' checkouts close with a note that someone else bought it first. A bundle is sold whole or not at all. Other people's sold items are no longer handed out by the server either (the Sold chip left their profiles in the round of 2026-11-28).
+- **Rationale:** Eden: "I don't want to have a reserved item feature at all. An item is always free until the moment someone buys it." It also ends the profile mismatch found in the audit of 2026-11-28, where the Listings number left out reserved items that the grid under it showed.
+- **Trade-off:** A buyer whose offer was accepted can lose the item to someone who pays the full price sooner. A buyer on the payment screen can lose it to a faster one. When real card payments arrive, the seconds between pressing Pay and the bank's answer still need an invisible lock so two people are never charged for one item (Eden agreed, 2026-11-29). Today's checkout is simulated and instant, and the pay step already lets only one payment through.
+- **Implementation:** The pay step in `apps/server/src/lib/orders.ts` (locks the items, sells only if all are still for sale, then closes other open checkouts and accepted offers), `lib/checkout.ts`, `lib/offers.ts`, `lib/bundles.ts`, `routes/listings.ts`, `routes/users.ts`. `isForSale` and `shownStatus` in `packages/shared/src/listings.ts` treat a row left `reserved` from before as for sale, and the daily job in `lib/order-jobs.ts` puts such rows back to `active`. The database keeps the `reserved` value and the two hold columns, unused, so no migration is needed. States and endpoints in `docs/blueprint/data-model.md` and `docs/blueprint/api.md`.
+- **References:** D-049 (bundles), D-066, the audit in `docs/log/2026-11-28.md`
+
 ### D-026 : Welcome turns into Log in and Sign up
 
 - **Date:** 2026-10-13

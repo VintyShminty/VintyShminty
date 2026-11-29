@@ -44,7 +44,7 @@ export function useSaveBundleLadder() {
 
 /** Items of the bundle the buyer can still buy. Sold ones stay listed in the bundle but do not count. */
 export const liveBundleItems = (bundle: Bundle | null | undefined) =>
-  (bundle?.items ?? []).filter((i) => i.status === "active" || i.status === "reserved");
+  (bundle?.items ?? []).filter((i) => i.status === "active");
 
 /**
  * Sellers the buyer added an item for since the app opened. The bundle bar shows only for these, so an old bundle

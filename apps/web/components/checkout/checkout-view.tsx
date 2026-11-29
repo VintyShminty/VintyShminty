@@ -519,7 +519,7 @@ function NewCheckout({ lang, target }: { lang: string; target: CheckoutTarget | 
           />
           <p className="flex items-center gap-xs text-card-desc text-text-3">
             <Timer size={14} aria-hidden />
-            {t("checkout.holdNote", { minutes: q.holdMinutes })}
+            {t("checkout.notHeldNote")}
           </p>
           <SimulatedNote />
           {banner ? <Notice kind="error">{banner}</Notice> : null}

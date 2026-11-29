@@ -219,14 +219,14 @@ export const myListingsQuery = (status: MyListingStatus) =>
   });
 
 /**
- * True once we know the person has never posted anything (no listing for sale, reserved, sold or hidden), so the
+ * True once we know the person has never posted anything (no listing for sale, sold or hidden), so the
  * sell form shows the first time photo tips (D-067). False while loading, so a seasoned seller never sees them flash.
  */
 export function useFirstListing(): boolean {
   const { data } = useInfiniteQuery(myListingsQuery("active"));
   const counts = data?.pages[0]?.counts;
   if (!counts) return false;
-  return counts.active + counts.reserved + counts.sold + counts.hidden === 0;
+  return counts.active + counts.sold + counts.hidden === 0;
 }
 
 export const ownListingQuery = (id: string) =>

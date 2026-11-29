@@ -297,14 +297,12 @@
     "ownStatus": {
       "active": "Active",
       "draft": "Drafts",
-      "reserved": "Reserved",
       "sold": "Sold",
       "hidden": "Hidden"
     },
     "ownEmpty": {
       "active": "Nothing for sale yet. Tap Sell to list your first item",
       "draft": "No drafts. Unfinished listings you save show up here",
-      "reserved": "Nothing reserved",
       "sold": "Nothing sold yet",
       "hidden": "Nothing hidden"
     },
@@ -323,7 +321,6 @@
     "bumped": "Boosted",
     "was": "Was: {{price}}",
     "percentOff": "{{percent}}% off",
-    "reserved": "Reserved",
     "hidden": "Hidden",
     "draft": "Draft",
     "buyerPays": "{{price}} with $t(protectionName)",
@@ -335,7 +332,6 @@
     "description": "Description",
     "details": "Details",
     "draftNote": "Only you can see this draft. Finish it to put it up for sale.",
-    "reservedNote": "Buyers see it as reserved and cannot buy it.",
     "hiddenNote": "Hidden from buyers until you show it again.",
     "soldNote": "Marked as sold. It no longer shows up for buyers.",
     "favourites_one": "{{count}} save",
@@ -344,8 +340,6 @@
     "views_other": "{{count}} views",
     "hide": "Hide",
     "unhide": "Show again",
-    "markReserved": "Mark as reserved",
-    "unreserve": "Unreserve",
     "markSold": "Mark as sold",
     "soldConfirmTitle": "Mark as sold?",
     "soldConfirm": "Buyers will no longer be able to buy it. Do this when it sold somewhere else.",
@@ -610,7 +604,6 @@
     "addFavourite": "Save",
     "removeFavourite": "Remove from saved",
     "soldNote": "This item has been sold",
-    "reservedNote": "This item is reserved for someone else",
     "unavailable": "This item is not available",
     "unavailableNote": "It may have been removed by the seller",
     "showMore": "Show more",
@@ -906,6 +899,7 @@
       "offer_countered": "You got a counter offer on {{title}}",
       "offer_counteredAmount": "You got a counter offer of {{amount}} on {{title}}",
       "offer_expired": "The offer on {{title}} expired",
+      "offer_expired_sold": "{{title}} was sold, so the offer on it ended",
       "listing_favourited": "{{name}} saved {{title}}",
       "listing_favouritedMany_one": "{{name}} and {{count}} other saved {{title}}",
       "listing_favouritedMany_other": "{{name}} and {{count}} others saved {{title}}",
@@ -943,6 +937,7 @@
       "order_cancelled_seller": "The seller cancelled the order for {{title}}",
       "order_cancelled_refunded": "Your payment for {{title}} was refunded",
       "order_cancelled_payment_expired": "The order for {{title}} was cancelled because it was not paid in time",
+      "order_cancelled_item_unavailable": "The order for {{title}} was cancelled because someone else bought it first",
       "order_cancelled_shipping_timeout": "The order for {{title}} was cancelled because it was not shipped in time",
       "review_reminderTitle": "How was {{title}}? Leave feedback"
     }
@@ -1006,6 +1001,7 @@
       "offer_declined": "Offer declined",
       "offer_countered": "Counter offer sent",
       "offer_expired": "Offer expired",
+      "offer_expired_sold": "Offer ended, the item was sold",
       "offer_withdrawn": "Offer withdrawn",
       "other": "Update"
     },
@@ -1518,8 +1514,8 @@
       "theirs": "Their offer",
       "pending_mine": "Waiting for a reply",
       "pending_theirs": "Needs your answer",
-      "reservedForYou": "Reserved for you until {{time}}",
-      "reservedForThem": "Held for the buyer until {{time}}"
+      "priceForYou": "This price is yours until {{time}}",
+      "priceForThem": "The buyer can pay this price until {{time}}"
     },
     "confirm": {
       "declineTitle": "Decline this offer?",
@@ -1547,7 +1543,7 @@
     "change": "Change",
     "newAddress": "Add a new address",
     "summary": "Price",
-    "holdNote": "We hold the item for you for {{minutes}} minutes while you pay",
+    "notHeldNote": "The item is yours the moment you pay. Until then someone else can still buy it",
     "simulatedTitle": "Practice mode, no real money moves",
     "simulatedNote": "Paying here is pretend while Basta is being built. We never ask for card details and nothing is charged.",
     "simulatedDone": "No real money moved. This is practice mode.",
@@ -1776,11 +1772,11 @@
     "articles": {
       "buyAnItem": {
         "title": "How buying works",
-        "body": "Open an item and tap Buy. Check the price breakdown, pick where it should go and pay. The item is held for you for 30 minutes while you finish.\n\nRight now checkout is a practice run. No card is asked for and no money moves. Everything around it works the way it will for real.\n\nAfter you pay, follow your order under My orders or in the chat with the seller."
+        "body": "Open an item and tap Buy. Check the price breakdown, pick where it should go and pay. The item is yours the moment you pay. Until then someone else can still buy it.\n\nRight now checkout is a practice run. No card is asked for and no money moves. Everything around it works the way it will for real.\n\nAfter you pay, follow your order under My orders or in the chat with the seller."
       },
       "makeAnOffer": {
         "title": "Making an offer",
-        "body": "Not sure about the price? Tap \"Send your offer\" on the item and send an offer lower than the listed price. You can send up to 15 offers a day, and one at a time in each chat.\n\nThe seller can accept, decline or answer with a new price. If nobody answers, the offer closes after 48 hours.\n\nWhen an offer is accepted the item is held for you for 24 hours, so you can check out at the agreed price."
+        "body": "Not sure about the price? Tap \"Send your offer\" on the item and send an offer lower than the listed price. You can send up to 15 offers a day, and one at a time in each chat.\n\nThe seller can accept, decline or answer with a new price. If nobody answers, the offer closes after 48 hours.\n\nWhen an offer is accepted you can check out at the agreed price for 24 hours. The item is not held for you, so someone else can still buy it first."
       },
       "covered": {
         "title": "What Coverage is",
@@ -1796,7 +1792,7 @@
       },
       "listAnItem": {
         "title": "Listing an item",
-        "body": "Tap Sell, add your photos (the first one is the cover) and fill in the name, category, size, condition and price. Tap Post it to put the item on sale, or Keep as draft to finish later.\n\nEverything you list, including drafts, reserved, sold and hidden items, lives on your Profile."
+        "body": "Tap Sell, add your photos (the first one is the cover) and fill in the name, category, size, condition and price. Tap Post it to put the item on sale, or Keep as draft to finish later.\n\nEverything you list, including drafts, sold and hidden items, lives on your Profile."
       },
       "setYourPrice": {
         "title": "Choosing your price",

@@ -21,6 +21,7 @@ import {
   type CreateOrderInput,
   calculateOrderTotals,
   type DeliveryMethod,
+  isForSale,
   type QuoteInput,
 } from "@vinty/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
@@ -157,8 +158,7 @@ export async function resolveTarget(
 
   for (const { l, sellerGone } of rows) {
     if (l.status === "draft" || l.status === "hidden" || l.status === "removed") throw ApiError.notFound();
-    const heldForBuyer = l.status === "reserved" && l.reservedForUserId === buyerId;
-    if (sellerGone || l.priceMinor === null || (l.status !== "active" && !heldForBuyer)) throw unavailable();
+    if (sellerGone || l.priceMinor === null || !isForSale(l.status)) throw unavailable();
   }
 
   const currency = (rows[0] as (typeof rows)[number]).l.currency;
@@ -355,7 +355,7 @@ export async function createOrder(
             actorRole: "buyer",
             note: "Replaced by a new checkout",
           });
-          // Items of the dropped checkout that are not in the new one go back on sale right away.
+          // A hold left over from before D-069 on an item of the dropped checkout is let go right away.
           const dropped = oldIds.filter((id) => !listingIds.includes(id));
           if (dropped.length > 0) {
             const back = await tx
@@ -465,12 +465,8 @@ export async function createOrder(
         });
       }
 
-      // The item is held for the buyer while they pay.
-      await tx
-        .update(listings)
-        .set({ status: "reserved", reservedForUserId: buyerId, reservedUntil: payBy })
-        .where(inArray(listings.id, listingIds));
-      return { order, created, listingIds: [...listingIds, ...releasedIds] };
+      // Nothing is held while the buyer pays (D-069). Whoever pays first gets the item, see the pay step in orders.ts.
+      return { order, created, listingIds: releasedIds };
     });
   } catch (err) {
     if (isUniqueViolation(err)) {

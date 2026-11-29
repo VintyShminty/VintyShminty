@@ -461,7 +461,7 @@ export default function Checkout() {
           <View className="flex-row items-center gap-xs pt-xs">
             <Icon as={Timer} size={14} className="text-text-3" />
             <Text variant="cardDesc" className="flex-1 text-text-3">
-              {t("checkout.holdNote", { minutes: q.holdMinutes })}
+              {t("checkout.notHeldNote")}
             </Text>
           </View>
         </View>

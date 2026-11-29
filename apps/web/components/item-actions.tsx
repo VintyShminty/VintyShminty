@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils";
 type BuyProps = {
   listingId: string;
   lang: string;
-  reserved: boolean;
   canBuy: boolean;
   canOffer: boolean;
   /** The listed price (before Covered), the offer rules compare against it. */
@@ -37,7 +36,6 @@ type BuyProps = {
 export function BuyButtons({
   listingId,
   lang,
-  reserved,
   canBuy,
   canOffer,
   priceMinor,
@@ -60,7 +58,8 @@ export function BuyButtons({
     if (buying) return;
     setBuying(true);
     try {
-      if (reserved && conversationId) {
+      // An offer of mine that the seller accepted is bought at its agreed price, not the listed one.
+      if (conversationId) {
         const page = await clientApi(`/v1/conversations/${conversationId}/messages?limit=30`, {
           schema: messagePageSchema,
         }).catch(() => null);
@@ -97,7 +96,7 @@ export function BuyButtons({
           disabled={buying}
           className="inline-flex h-12 w-full items-center justify-center rounded-control bg-primary px-lg text-body font-semibold text-on-accent hover:opacity-90 disabled:opacity-60"
         >
-          {reserved ? t("item.buyNow") : t("item.buyFor", { amount: formatPrice(buyerPriceMinor, currency) })}
+          {t("item.buyFor", { amount: formatPrice(buyerPriceMinor, currency) })}
         </button>
       ) : null}
       {canOffer ? (

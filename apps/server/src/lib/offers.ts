@@ -2,13 +2,14 @@ import { conversations, listings, offers, orders, profiles } from "@vinty/db";
 import {
   canOfferActorTransition,
   canOfferTransition,
+  isForSale,
   nextOfferStatus,
   type Offer,
   type OfferEvent,
   type OfferQuota,
   type OfferStatus,
 } from "@vinty/shared";
-import { and, count, eq, gt, isNotNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { isSellerAway } from "./away.js";
 import { ApiError } from "./errors.js";
@@ -51,7 +52,7 @@ export function presentOffer(row: OfferRecord): Offer {
     expiresAt: row.expiresAt.toISOString(),
     respondedAt: row.respondedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
-    // An accepted offer holds the item for the buyer until it runs out.
+    // How long the agreed price stands. The item itself is not held (D-069). The name is kept for older app copies.
     reservedUntil: row.status === "accepted" ? row.expiresAt.toISOString() : null,
   };
 }
@@ -130,7 +131,7 @@ function checkAmount(amountMinor: number, listingPriceMinor: number | null) {
 
 async function requireOpenListing(db: App["db"], listingId: string) {
   const [listing] = await db.select().from(listings).where(eq(listings.id, listingId)).limit(1);
-  if (listing?.status !== "active") {
+  if (!listing || !isForSale(listing.status)) {
     throw new ApiError(409, "listing_unavailable", "This item is not available");
   }
   return listing;
@@ -318,13 +319,12 @@ export async function answerOffer(
   if (!listing) throw ApiError.notFound();
   if (answer.event === "counter") {
     checkAmount(answer.amountMinor ?? 0, listing.priceMinor);
-    if (listing.status !== "active")
+    if (!isForSale(listing.status))
       throw new ApiError(409, "listing_unavailable", "This item is not available");
   }
 
   const nextStatus = nextOfferStatus(offer.status, answer.event) as OfferStatus;
   const messagesWritten: MessageRecord[] = [];
-  let listingChanged = false;
   let counterOffer: OfferRecord | null = null;
 
   try {
@@ -343,17 +343,11 @@ export async function answerOffer(
           .where(eq(listings.id, offer.listingId))
           .for("update")
           .limit(1);
-        const heldForBuyer = row?.status === "reserved" && row.reservedForUserId === offer.buyerId;
-        if (!row || (row.status !== "active" && !heldForBuyer)) {
+        if (!row || !isForSale(row.status)) {
           throw new ApiError(409, "listing_unavailable", "This item is not available");
         }
-        const holdUntil = new Date(now.getTime() + settings.acceptedOfferHoldHours * HOUR_MS);
-        patch.expiresAt = holdUntil;
-        await tx
-          .update(listings)
-          .set({ status: "reserved", reservedForUserId: offer.buyerId, reservedUntil: holdUntil })
-          .where(eq(listings.id, offer.listingId));
-        listingChanged = true;
+        // Accepting promises the price for a while. It holds nothing: anyone can still buy the item (D-069).
+        patch.expiresAt = new Date(now.getTime() + settings.acceptedOfferHoldHours * HOUR_MS);
       }
 
       if (answer.event === "counter") {
@@ -422,7 +416,6 @@ export async function answerOffer(
   await afterCommit(app, async () => {
     await broadcastOfferUpdated(app, conversation, offer.id);
     await broadcastNewMessages(app, conversation, messagesWritten, userId);
-    if (listingChanged) await broadcastListingUpdated(app, [offer.listingId]);
     const answerType = {
       accept: "offer_accepted",
       decline: "offer_declined",
@@ -445,10 +438,16 @@ export async function answerOffer(
 // ---- Expiry ----
 
 /**
- * A pending offer ran out of time, or an accepted one was not checked out in time. The held item goes back on sale
+ * A pending offer ran out of time, or an accepted one was not checked out in time. With `sold` the offer ends early
+ * because someone else bought the item, and both people are told that. A hold left over from before D-069 is let go
  * unless an order is still waiting for payment.
  */
-export async function expireOffer(app: App, offerId: string, now = new Date()): Promise<boolean> {
+export async function expireOffer(
+  app: App,
+  offerId: string,
+  now = new Date(),
+  sold = false,
+): Promise<boolean> {
   let released = false;
   let conversation: ConversationRecord | undefined;
   let message: MessageRecord | undefined;
@@ -456,7 +455,7 @@ export async function expireOffer(app: App, offerId: string, now = new Date()): 
   let title = "";
   const done = await app.db.transaction(async (tx) => {
     const [row] = await tx.select().from(offers).where(eq(offers.id, offerId)).for("update").limit(1);
-    if (!row || !canOfferTransition(row.status, "expire") || row.expiresAt > now) return false;
+    if (!row || !canOfferTransition(row.status, "expire") || (!sold && row.expiresAt > now)) return false;
     if (row.status === "accepted") {
       // The buyer has an order in progress or finished from this offer: the offer did its job.
       const [live] = await tx
@@ -495,7 +494,13 @@ export async function expireOffer(app: App, offerId: string, now = new Date()): 
       message = await insertSystemMessage(tx, {
         conversationId: chat.id,
         event: "offer_expired",
-        payload: { offerId: row.id, amountMinor: row.amountMinor, currency: row.currency, title },
+        payload: {
+          offerId: row.id,
+          amountMinor: row.amountMinor,
+          currency: row.currency,
+          title,
+          ...(sold ? { reason: "sold" } : {}),
+        },
         at: now,
       });
     }
@@ -514,9 +519,32 @@ export async function expireOffer(app: App, offerId: string, now = new Date()): 
         type: "offer_expired",
         listingId: expired.listingId,
         conversationId: chat.id,
-        data: offerData(expired, title),
+        data: { ...offerData(expired, title), ...(sold ? { reason: "sold" } : {}) },
       });
     }
   });
   return true;
+}
+
+/** Someone paid for these items: other people's accepted offers on them end now, with a note that it was sold. */
+export async function closeAcceptedOffersOnSold(
+  app: App,
+  listingIds: string[],
+  winnerId: string,
+  now = new Date(),
+): Promise<void> {
+  if (listingIds.length === 0) return;
+  const open = await app.db
+    .select({ id: offers.id })
+    .from(offers)
+    .where(
+      and(inArray(offers.listingId, listingIds), eq(offers.status, "accepted"), ne(offers.buyerId, winnerId)),
+    );
+  for (const offer of open) {
+    try {
+      await expireOffer(app, offer.id, now, true);
+    } catch (err) {
+      app.log.error({ err, offerId: offer.id }, "could not end an offer on a sold item");
+    }
+  }
 }

@@ -7,7 +7,7 @@ import {
   type offers,
   type orders,
 } from "@vinty/db";
-import type { MessageKind, SystemMessageEvent } from "@vinty/shared";
+import { type MessageKind, type SystemMessageEvent, shownStatus } from "@vinty/shared";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { broadcastUnread, presentMessages } from "./messaging.js";
@@ -218,6 +218,6 @@ export async function broadcastListingUpdated(
     if (audience.length === 0) continue;
     app.realtime
       .toRooms(audience.map((id) => `user:${id}`))
-      .emit("listing:updated", { listingId, status: row.status, priceMinor: row.priceMinor });
+      .emit("listing:updated", { listingId, status: shownStatus(row.status), priceMinor: row.priceMinor });
   }
 }

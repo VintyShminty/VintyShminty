@@ -818,12 +818,8 @@ export async function seedSample(db: SeedDb): Promise<Record<string, number>> {
         item.row.status = "sold";
         item.row.soldAt = paidAt;
         item.row.reservedForUserId = null;
-      } else if (spec.status === "pending_payment") {
-        item.row.status = "reserved";
-        item.row.reservedForUserId = buyer.id;
-        item.row.reservedUntil = new Date(now.getTime() + 12 * HOUR);
       }
-      // cancelled and refunded orders leave the listing active
+      // an order waiting for payment holds nothing (D-069), cancelled and refunded orders leave the listing active
     }
 
     // bundle
@@ -1055,14 +1051,11 @@ export async function seedSample(db: SeedDb): Promise<Record<string, number>> {
     );
   };
   for (let i = 0; i < 2; i++) addCounter(nextOpen());
-  // accepted but not paid yet: the listing is reserved for the buyer
+  // accepted but not paid yet: the price is promised, the listing stays for sale (D-069)
   const addAccepted = (item: Item, chosenBuyer?: Person) => {
     const { conv, buyer } = startConv(item, 1, 8, chosenBuyer);
     makeOffer(conv, item, lowOffer(item, 88), buyer.id, "accepted", ago(0, 6));
     system(conv.id, "offer_accepted", ago(0, 5));
-    item.row.status = "reserved";
-    item.row.reservedForUserId = buyer.id;
-    item.row.reservedUntil = new Date(now.getTime() + 18 * HOUR);
     notify(
       buyer.id,
       "offer_accepted",

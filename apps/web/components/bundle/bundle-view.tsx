@@ -158,10 +158,7 @@ export function BundleView({ lang, sellerId }: { lang: string; sellerId: string 
   );
   const items = useMemo(() => listings.data?.pages.flatMap((p) => p.items) ?? [], [listings.data]);
   const b = bundle.data;
-  const live = useMemo(
-    () => (b?.items ?? []).filter((i) => i.status === "active" || i.status === "reserved"),
-    [b],
-  );
+  const live = useMemo(() => (b?.items ?? []).filter((i) => i.status === "active"), [b]);
   const chosen = useMemo(() => new Set(live.map((i) => i.listingId)), [live]);
 
   const flip = (listing: ListingCard) => {

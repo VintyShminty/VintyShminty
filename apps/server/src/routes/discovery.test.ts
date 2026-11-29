@@ -364,7 +364,7 @@ describe.skipIf(!databaseUrl)("discovery", () => {
   });
 
   describe("item page", () => {
-    it("opens for anyone with a viewer block, and reserved and sold stay open", async () => {
+    it("opens for anyone with a viewer block, a leftover reserved item reads as for sale and sold stays open", async () => {
       const anon = await get(`/v1/listings/${coat.id}`);
       expect(anon.statusCode).toBe(200);
       expect(anon.json().viewer).toMatchObject({ isOwner: false, isFavourited: false, canBuy: true });
@@ -375,8 +375,9 @@ describe.skipIf(!databaseUrl)("discovery", () => {
       await ctx.database.db.update(listings).set({ status: "reserved" }).where(eq(listings.id, coat.id));
       const reserved = await get(`/v1/listings/${coat.id}`, carol.token);
       expect(reserved.statusCode).toBe(200);
-      expect(reserved.json().status).toBe("reserved");
-      expect(reserved.json().viewer.canBuy).toBe(false);
+      // Nothing is reserved any more (D-069). A row left from before is shown, and can be bought, as for sale.
+      expect(reserved.json().status).toBe("active");
+      expect(reserved.json().viewer.canBuy).toBe(true);
       await ctx.database.db.update(listings).set({ status: "sold" }).where(eq(listings.id, coat.id));
       expect((await get(`/v1/listings/${coat.id}`)).json().status).toBe("sold");
       await ctx.database.db.update(listings).set({ status: "active" }).where(eq(listings.id, coat.id));
@@ -460,7 +461,12 @@ describe.skipIf(!databaseUrl)("discovery", () => {
       expect(active.json().items[0].sizeLabel).toBeTruthy();
       expect(ids(await get(`/v1/users/${alice.id}/listings?status=sold`))).toEqual([]);
       await ctx.database.db.update(listings).set({ status: "sold" }).where(eq(listings.id, coat.id));
-      expect(ids(await get(`/v1/users/${alice.id}/listings?status=sold`))).toEqual([coat.id]);
+      // Sold items are for their owner only: anyone else gets an empty page, not an error.
+      expect(ids(await get(`/v1/users/${alice.id}/listings?status=sold`, alice.token))).toEqual([coat.id]);
+      const asOther = await get(`/v1/users/${alice.id}/listings?status=sold`, carol.token);
+      expect(asOther.statusCode).toBe(200);
+      expect(ids(asOther)).toEqual([]);
+      expect(ids(await get(`/v1/users/${alice.id}/listings?status=sold`))).toEqual([]);
       await ctx.database.db.update(listings).set({ status: "active" }).where(eq(listings.id, coat.id));
       const priciest = ids(await get(`/v1/users/${alice.id}/listings?sort=price_desc`));
       expect(priciest[0]).toBe(coat.id);

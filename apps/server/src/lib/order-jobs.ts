@@ -1,8 +1,9 @@
-import { listings, notifications, offers, orderItems, orders, reviews } from "@vinty/db";
-import { and, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { listings, notifications, offers, orders, reviews } from "@vinty/db";
+import { and, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { endExpiredAwayMode } from "./away.js";
 import { notifyEvent } from "./event-notify.js";
+import { refreshSellerCounts } from "./listings.js";
 import { expireOffer } from "./offers.js";
 import { SYSTEM_ACTOR, transitionOrder } from "./orders.js";
 import { DAY_MS } from "./settings.js";
@@ -95,38 +96,24 @@ export async function runOrderJobs(app: App, now = new Date()): Promise<JobResul
     return true;
   });
 
-  // An item held for a buyer whose time ran out and who has no order waiting.
-  const stale = await db
-    .select({ id: listings.id })
-    .from(listings)
+  // Nothing is reserved any more (D-069). Items left in that state from before go back on sale, and the number on
+  // each seller's profile is counted again.
+  const leftovers = await db
+    .update(listings)
+    .set({ status: "active", reservedForUserId: null, reservedUntil: null })
     .where(
-      and(
-        eq(listings.status, "reserved"),
-        isNotNull(listings.reservedForUserId),
-        lte(listings.reservedUntil, now),
-        sql`not exists (select 1 from ${orderItems} join ${orders} on ${orders.id} = ${orderItems.orderId} where ${orderItems.listingId} = ${listings.id} and ${orders.status} = 'pending_payment')`,
+      inArray(
+        listings.id,
+        db.select({ id: listings.id }).from(listings).where(eq(listings.status, "reserved")).limit(BATCH),
       ),
     )
-    .limit(BATCH);
-  if (stale.length > 0) {
-    const released = await db
-      .update(listings)
-      .set({ status: "active", reservedForUserId: null, reservedUntil: null })
-      .where(
-        and(
-          inArray(
-            listings.id,
-            stale.map((l) => l.id),
-          ),
-          eq(listings.status, "reserved"),
-          lte(listings.reservedUntil, now),
-        ),
-      )
-      .returning({ id: listings.id });
-    result.reservationsReleased = released.length;
+    .returning({ id: listings.id, sellerId: listings.sellerId });
+  if (leftovers.length > 0) {
+    result.reservationsReleased = leftovers.length;
+    for (const sellerId of new Set(leftovers.map((l) => l.sellerId))) await refreshSellerCounts(db, sellerId);
     await broadcastListingUpdated(
       app,
-      released.map((l) => l.id),
+      leftovers.map((l) => l.id),
     );
   }
 

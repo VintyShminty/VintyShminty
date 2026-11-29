@@ -15,7 +15,9 @@ import {
   calculateOrderTotals,
   DEFAULT_BUNDLE_LADDER,
   DEFAULT_CURRENCY,
+  isForSale,
   nextBundleTier,
+  shownStatus,
   type UpdateBundleLadderInput,
 } from "@vinty/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -118,11 +120,7 @@ export async function presentBundle(app: App, bundle: BundleRecord): Promise<Bun
     loadSellerSummaries(app, [bundle.sellerId]),
   ]);
   // Only items the buyer can still buy count towards the total.
-  const buyable = rows.filter(
-    (r) =>
-      r.priceMinor !== null &&
-      (r.status === "active" || (r.status === "reserved" && r.reservedForUserId === bundle.buyerId)),
-  );
+  const buyable = rows.filter((r) => r.priceMinor !== null && isForSale(r.status));
   const percent = bundleDiscountPercentFor(tiers, buyable.length);
   const postage = await bundlePostage(
     app.db,
@@ -147,7 +145,7 @@ export async function presentBundle(app: App, bundle: BundleRecord): Promise<Bun
     items: rows.map((r) => ({
       listingId: r.listingId,
       title: r.title,
-      status: r.status,
+      status: shownStatus(r.status),
       priceMinor: r.priceMinor ?? 0,
       photoUrl: r.coverKey ? app.storage.publicUrl(r.coverKey) : null,
     })),
@@ -213,8 +211,7 @@ export async function addBundleItem(app: App, bundle: BundleRecord, listingId: s
   if (listing.sellerId !== bundle.sellerId) {
     throw ApiError.conflict("A bundle is made of one seller's items");
   }
-  const heldForBuyer = listing.status === "reserved" && listing.reservedForUserId === bundle.buyerId;
-  if (listing.status !== "active" && !heldForBuyer) {
+  if (!isForSale(listing.status)) {
     throw new ApiError(409, "listing_unavailable", "This item is not available");
   }
   await app.db.insert(bundleItems).values({ bundleId: bundle.id, listingId }).onConflictDoNothing();

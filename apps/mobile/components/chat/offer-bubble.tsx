@@ -157,8 +157,8 @@ function OfferBubble({ offer, conversationId, mine, role, closed, onCounter, onB
         {status === "accepted" ? (
           <Text variant="cardDesc" className={mine ? "text-primary-foreground/70" : "text-text-3"}>
             {role === "buyer"
-              ? t("offer.bubble.reservedForYou", { time: until })
-              : t("offer.bubble.reservedForThem", { time: until })}
+              ? t("offer.bubble.priceForYou", { time: until })
+              : t("offer.bubble.priceForThem", { time: until })}
           </Text>
         ) : null}
       </View>

@@ -139,11 +139,11 @@ describe.skipIf(!databaseUrl)("offers", () => {
       expect((await offerOn(conversationId, 5000, other.token)).statusCode).toBe(404);
     });
 
-    it("refuses an item that is sold or held for someone else", async () => {
-      const { listingId, conversationId } = await chatAbout("held");
+    it("refuses an item that is sold", async () => {
+      const { listingId, conversationId } = await chatAbout("gone");
       await db()
         .update(listings)
-        .set({ status: "reserved", reservedForUserId: other.id })
+        .set({ status: "sold", soldAt: new Date() })
         .where(eq(listings.id, listingId));
       const res = await offerOn(conversationId, 5000);
       expect(res.statusCode).toBe(409);
@@ -206,7 +206,7 @@ describe.skipIf(!databaseUrl)("offers", () => {
       }
     });
 
-    it("accept reserves the item for the buyer and updates the bubble", async () => {
+    it("accept promises the price for a day, holds nothing and updates the bubble", async () => {
       const { listingId, conversationId } = await chatAbout("accept");
       const offer = (await offerOn(conversationId, 7000)).json();
 
@@ -223,7 +223,8 @@ describe.skipIf(!databaseUrl)("offers", () => {
       expect(hold).toBeLessThanOrEqual(24 * 3_600_000);
 
       const [listing] = await db().select().from(listings).where(eq(listings.id, listingId));
-      expect(listing).toMatchObject({ status: "reserved", reservedForUserId: buyer.id });
+      // D-069: the item stays for sale to everyone. Only the price is promised.
+      expect(listing).toMatchObject({ status: "active", reservedForUserId: null, reservedUntil: null });
 
       const thread = (await call("GET", `/v1/conversations/${conversationId}/messages`, buyer.token)).json()
         .items;
@@ -246,12 +247,12 @@ describe.skipIf(!databaseUrl)("offers", () => {
       expect(again.statusCode).toBe(409);
       expect(again.json().error.code).toBe("invalid_transition");
 
-      // The held item shows on the item page as reserved, and only the buyer can still buy it.
+      // The item page still says for sale, and anyone can buy it.
       const asBuyer = (await call("GET", `/v1/listings/${listingId}`, buyer.token)).json();
-      expect(asBuyer.status).toBe("reserved");
+      expect(asBuyer.status).toBe("active");
       expect(asBuyer.viewer.canBuy).toBe(true);
       const asOther = (await call("GET", `/v1/listings/${listingId}`, other.token)).json();
-      expect(asOther.viewer.canBuy).toBe(false);
+      expect(asOther.viewer.canBuy).toBe(true);
     });
 
     it("decline closes the offer and lets the buyer try again", async () => {
@@ -309,7 +310,7 @@ describe.skipIf(!databaseUrl)("offers", () => {
       const accepted = await call("POST", `/v1/offers/${counter.id}/accept`, buyer.token);
       expect(accepted.statusCode, accepted.body).toBe(200);
       const [listing] = await db().select().from(listings).where(eq(listings.id, listingId));
-      expect(listing?.status).toBe("reserved");
+      expect(listing?.status).toBe("active");
 
       const [note] = await db()
         .select()
@@ -455,27 +456,70 @@ describe.skipIf(!databaseUrl)("offers", () => {
       expect(old?.status).toBe("expired");
     });
 
-    it("a seller cannot free or delete an item while it is held for a buyer", async () => {
-      const { listingId, conversationId } = await chatAbout("held", fresh);
+    it("an accepted offer ends with a note when someone else buys the item at full price", async () => {
+      const { listingId, conversationId } = await chatAbout("outbid", fresh);
+      const offer = (await offerOn(conversationId, 5000, fresh.token)).json();
+      expect((await call("POST", `/v1/offers/${offer.id}/accept`, seller.token)).statusCode).toBe(200);
+
+      // A stranger buys it at the listed price before the offer's buyer pays.
+      const order = await call("POST", "/v1/orders", other.token, {
+        deliveryMethod: "pickup_point",
+        listingId,
+      });
+      expect(order.statusCode, order.body).toBe(201);
+      expect(order.json().itemsSubtotalMinor).toBe(9000);
+      expect((await call("POST", `/v1/orders/${order.json().id}/pay`, other.token)).statusCode).toBe(200);
+
+      const [row] = await db().select().from(offers).where(eq(offers.id, offer.id));
+      expect(row?.status).toBe("expired");
+      const [note] = await db()
+        .select()
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.userId, fresh.id),
+            eq(notifications.type, "offer_expired"),
+            eq(notifications.listingId, listingId),
+          ),
+        );
+      expect(note?.data).toMatchObject({ reason: "sold" });
+      const thread = (await call("GET", `/v1/conversations/${conversationId}/messages`, fresh.token)).json()
+        .items;
+      const divider = thread.find((m: { systemEvent: string }) => m.systemEvent === "offer_expired");
+      expect(divider?.payload).toMatchObject({ reason: "sold" });
+      // The agreed price is gone with the item.
+      const late = await call("POST", "/v1/orders", fresh.token, {
+        deliveryMethod: "pickup_point",
+        offerId: offer.id,
+      });
+      expect(late.statusCode).toBe(409);
+    });
+
+    it("the buyer of an accepted offer pays the agreed price while the item is still for sale", async () => {
+      const { listingId, conversationId } = await chatAbout("agreed", fresh);
+      const offer = (await offerOn(conversationId, 6000, fresh.token)).json();
+      expect((await call("POST", `/v1/offers/${offer.id}/accept`, seller.token)).statusCode).toBe(200);
+      const order = await call("POST", "/v1/orders", fresh.token, {
+        deliveryMethod: "pickup_point",
+        offerId: offer.id,
+      });
+      expect(order.statusCode, order.body).toBe(201);
+      expect(order.json().itemsSubtotalMinor).toBe(6000);
+      expect((await call("POST", `/v1/orders/${order.json().id}/pay`, fresh.token)).statusCode).toBe(200);
+      const [row] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(row?.status).toBe("sold");
+    });
+
+    it("a seller can hide an item that has an accepted offer, since nothing is held", async () => {
+      const { listingId, conversationId } = await chatAbout("free", fresh);
       const offer = (await offerOn(conversationId, 5000, fresh.token)).json();
       await call("POST", `/v1/offers/${offer.id}/accept`, seller.token);
-      const free = await call("PATCH", `/v1/listings/${listingId}/status`, seller.token, {
-        status: "active",
+      const hide = await call("PATCH", `/v1/listings/${listingId}/status`, seller.token, {
+        status: "hidden",
       });
-      expect(free.statusCode).toBe(409);
-      expect((await call("DELETE", `/v1/listings/${listingId}`, seller.token)).statusCode).toBe(409);
+      expect(hide.statusCode, hide.body).toBe(200);
       const [row] = await db().select().from(listings).where(eq(listings.id, listingId));
-      expect(row).toMatchObject({ status: "reserved", reservedForUserId: fresh.id });
-
-      // Once the hold has run out the seller is free again.
-      await db()
-        .update(listings)
-        .set({ reservedUntil: new Date(Date.now() - 1000) })
-        .where(eq(listings.id, listingId));
-      const later = await call("PATCH", `/v1/listings/${listingId}/status`, seller.token, {
-        status: "active",
-      });
-      expect(later.statusCode, later.body).toBe(200);
+      expect(row).toMatchObject({ status: "hidden", reservedForUserId: null });
     });
   });
 });

@@ -172,7 +172,7 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
   });
 
   describe("creating an order", () => {
-    it("holds the item for 30 minutes and snapshots every number", async () => {
+    it("gives 30 minutes to pay, holds nothing and snapshots every number", async () => {
       const { listingId, order } = await placed("create");
       expect(order).toMatchObject({
         role: "buyer",
@@ -197,7 +197,8 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
       expect(hold).toBeLessThanOrEqual(30 * 60_000);
 
       const [row] = await db().select().from(listings).where(eq(listings.id, listingId));
-      expect(row).toMatchObject({ status: "reserved", reservedForUserId: buyer.id });
+      // D-069: opening checkout holds nothing. The item stays for sale until someone pays.
+      expect(row).toMatchObject({ status: "active", reservedForUserId: null, reservedUntil: null });
       const [stored] = await db().select().from(orders).where(eq(orders.id, order.id));
       expect(stored).toMatchObject({
         paymentProvider: "simulated",
@@ -224,19 +225,90 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
       expect(mine).toHaveLength(1);
     });
 
-    it("refuses a second buyer while the item is held", async () => {
-      const { listingId } = await placed("taken");
-      const res = await buy({ listingId }, other.token);
-      expect(res.statusCode).toBe(409);
-      expect(res.json().error.code).toBe("listing_unavailable");
+    it("lets two buyers open checkout for the same item, and the first to pay gets it", async () => {
+      const { listingId, id: first } = await placed("taken");
+      const second = await buy({ listingId }, other.token);
+      expect(second.statusCode, second.body).toBe(201);
+      const [open] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(open?.status).toBe("active");
+
+      // The second person pays first and wins.
+      const won = await call("POST", `/v1/orders/${second.json().id}/pay`, other.token);
+      expect(won.statusCode, won.body).toBe(200);
+      const [sold] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(sold?.status).toBe("sold");
+
+      // The first person's checkout was closed for them, with the reason, and paying it is refused.
+      const [lost] = await db().select().from(orders).where(eq(orders.id, first));
+      expect(lost).toMatchObject({ status: "cancelled", cancelReason: "item_unavailable" });
+      const late = await call("POST", `/v1/orders/${first}/pay`, buyer.token);
+      expect(late.statusCode).toBe(409);
+      const note = await db()
+        .select()
+        .from(notifications)
+        .where(and(eq(notifications.userId, buyer.id), eq(notifications.orderId, first)));
+      expect(note.map((n) => n.type)).toContain("order_cancelled");
+
+      // The item stays sold, also after the jobs run a day later.
+      await runOrderJobs(ctx.app, new Date(Date.now() + 26 * 3_600_000));
+      const [still] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(still?.status).toBe("sold");
+      expect(await statusOf(second.json().id)).not.toBe("cancelled");
     });
 
-    it("lets only one of two buyers reach the same item at the same time", async () => {
+    it("gives the item to exactly one of two buyers who pay at the same moment", async () => {
       const listingId = await newListing("race");
-      const both = await Promise.all([buy({ listingId }, buyer.token), buy({ listingId }, other.token)]);
-      expect(both.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+      const mine = await buy({ listingId }, buyer.token);
+      const theirs = await buy({ listingId }, other.token);
+      expect([mine.statusCode, theirs.statusCode]).toEqual([201, 201]);
+      const both = await Promise.all([
+        call("POST", `/v1/orders/${mine.json().id}/pay`, buyer.token),
+        call("POST", `/v1/orders/${theirs.json().id}/pay`, other.token),
+      ]);
+      expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
       const loser = both.find((r) => r.statusCode === 409);
-      expect(loser?.json().error.code).toBe("listing_unavailable");
+      expect(["listing_unavailable", "invalid_transition"]).toContain(loser?.json().error.code);
+      const paidRows = await db().select().from(payments).where(eq(payments.status, "succeeded"));
+      const forThis = paidRows.filter((p) => [mine.json().id, theirs.json().id].includes(p.orderId));
+      expect(forThis).toHaveLength(1);
+      const [row] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(row?.status).toBe("sold");
+    });
+
+    it("never brings a sold item back when the loser's checkout is cancelled or runs out", async () => {
+      const listingId = await newListing("loser");
+      const mine = await buy({ listingId }, buyer.token);
+      const theirs = await buy({ listingId }, other.token);
+      expect((await call("POST", `/v1/orders/${theirs.json().id}/pay`, other.token)).statusCode).toBe(200);
+      // As if closing the loser's checkout had failed: it is still waiting, and is then cancelled the usual ways.
+      await db()
+        .update(orders)
+        .set({ status: "pending_payment", cancelReason: null, cancelledAt: null })
+        .where(eq(orders.id, mine.json().id));
+      const cancelled = await call("POST", `/v1/orders/${mine.json().id}/cancel`, buyer.token, {});
+      expect(cancelled.statusCode, cancelled.body).toBe(200);
+      const [row] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(row?.status).toBe("sold");
+      expect(await statusOf(theirs.json().id)).toBe("paid");
+    });
+
+    it("still sells an item left reserved by the older rules", async () => {
+      const { listingId, id } = await placed("leftover");
+      await db()
+        .update(listings)
+        .set({
+          status: "reserved",
+          reservedForUserId: buyer.id,
+          reservedUntil: new Date(Date.now() + 60_000),
+        })
+        .where(eq(listings.id, listingId));
+      // Screens are told it is for sale, and someone else may open checkout for it too.
+      const page = await call("GET", `/v1/listings/${listingId}`, other.token);
+      expect(page.json().status).toBe("active");
+      expect((await buy({ listingId }, other.token)).statusCode).toBe(201);
+      expect((await call("POST", `/v1/orders/${id}/pay`, buyer.token)).statusCode).toBe(200);
+      const [row] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(row).toMatchObject({ status: "sold", reservedForUserId: null });
     });
 
     it("needs an address for home delivery and keeps a copy of it", async () => {
@@ -842,7 +914,7 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
       expect(order.json().bundleId).toBe(bundle.id);
       for (const id of [a, b, c]) {
         const [row] = await db().select().from(listings).where(eq(listings.id, id));
-        expect(row?.status).toBe("reserved");
+        expect(row?.status).toBe("active");
       }
 
       await call("POST", `/v1/orders/${order.json().id}/pay`, buyer.token);
@@ -859,6 +931,31 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
       expect(credit?.amountMinor).toBe(24300);
       // A closed bundle takes no more items.
       expect((await call("PUT", `/v1/bundles/${bundle.id}/items/${a}`, buyer.token)).statusCode).toBe(409);
+    });
+
+    it("sells a bundle whole or not at all when one item is bought by someone else first", async () => {
+      const a = await newListing("bundle race a");
+      const b = await newListing("bundle race b");
+      const bundle = (await call("POST", "/v1/bundles", buyer.token, { sellerId: seller.id })).json();
+      await call("PUT", `/v1/bundles/${bundle.id}/items/${a}`, buyer.token);
+      await call("PUT", `/v1/bundles/${bundle.id}/items/${b}`, buyer.token);
+      const order = await buy({ bundleId: bundle.id });
+      expect(order.statusCode, order.body).toBe(201);
+
+      // Someone else buys one of the two while the bundle's buyer is still on the payment screen.
+      const single = await buy({ listingId: a }, other.token);
+      expect(single.statusCode, single.body).toBe(201);
+      expect((await call("POST", `/v1/orders/${single.json().id}/pay`, other.token)).statusCode).toBe(200);
+
+      const late = await call("POST", `/v1/orders/${order.json().id}/pay`, buyer.token);
+      expect(late.statusCode).toBe(409);
+      const [first] = await db().select().from(listings).where(eq(listings.id, a));
+      const [second] = await db().select().from(listings).where(eq(listings.id, b));
+      expect(first?.status).toBe("sold");
+      expect(second?.status).toBe("active");
+      expect(await statusOf(order.json().id)).toBe("cancelled");
+      const paidFor = await db().select().from(payments).where(eq(payments.orderId, order.json().id));
+      expect(paidFor).toHaveLength(0);
     });
   });
 
@@ -923,6 +1020,36 @@ describe.skipIf(!databaseUrl)("checkout and orders", () => {
       expect(events.at(-1)).toMatchObject({ event: "auto_complete", actorRole: "system" });
       const [listing] = await db().select().from(listings).where(eq(listings.id, unshipped.listingId));
       expect(listing?.status).toBe("active");
+    });
+
+    it("puts items left reserved by the older rules back on sale and counts them again", async () => {
+      const listingId = await newListing("job leftover");
+      await db()
+        .update(listings)
+        .set({
+          status: "reserved",
+          reservedForUserId: other.id,
+          reservedUntil: new Date(Date.now() + 3_600_000),
+        })
+        .where(eq(listings.id, listingId));
+      // Until the job runs it already sits with the seller's items for sale.
+      const mine = await call("GET", "/v1/me/listings?status=active&limit=50", seller.token);
+      expect(mine.json().items.map((i: { id: string }) => i.id)).toContain(listingId);
+      expect(mine.json().counts.reserved).toBe(0);
+      expect((await call("GET", "/v1/me/listings?status=reserved", seller.token)).json().items).toEqual([]);
+
+      const result = await runOrderJobs(ctx.app);
+      expect(result.reservationsReleased).toBeGreaterThanOrEqual(1);
+      const [row] = await db().select().from(listings).where(eq(listings.id, listingId));
+      expect(row).toMatchObject({ status: "active", reservedForUserId: null, reservedUntil: null });
+      const left = await db().select().from(listings).where(eq(listings.status, "reserved"));
+      expect(left).toEqual([]);
+      const profile = (await call("GET", `/v1/users/${seller.id}`, other.token)).json();
+      const forSale = await db()
+        .select()
+        .from(listings)
+        .where(and(eq(listings.sellerId, seller.id), eq(listings.status, "active")));
+      expect(profile.activeListingCount).toBe(forSale.length);
     });
 
     it("moves a shipped order to delivered after the pretend delay", async () => {

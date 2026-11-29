@@ -2,7 +2,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { type ListingDetail, messagePageSchema } from "@vinty/shared";
 import { useRouter } from "expo-router";
-import { Check, Clock, Moon } from "lucide-react-native";
+import { Check, Moon } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, FlatList, Pressable, View } from "react-native";
@@ -81,16 +81,6 @@ function StatusLine({ listing }: { listing: ListingDetail }) {
       </View>
     );
   }
-  if (listing.status === "reserved") {
-    return (
-      <View className="flex-row items-center gap-sm">
-        <Badge variant="warning" icon={Clock} label={t("listing.reserved")} />
-        <Text variant="bodySmall" className="flex-1 text-text-3">
-          {t("item.reservedNote")}
-        </Text>
-      </View>
-    );
-  }
   return null;
 }
 
@@ -124,12 +114,12 @@ function BuyerView({ listing }: { listing: ListingDetail }) {
   const offerSheet = useRef<BottomSheetModal>(null);
   const [buying, setBuying] = useState(false);
 
-  // Buy now. An item held for me after an accepted offer is bought at that offer's price, not the listed one.
+  // Buy now. An offer of mine that the seller accepted is bought at its agreed price, not the listed one.
   const buyNow = async () => {
     if (buying) return;
     setBuying(true);
     try {
-      if (listing.status === "reserved" && existingChat) {
+      if (existingChat) {
         const page = await api(`/v1/conversations/${existingChat}/messages?limit=30`, {
           schema: messagePageSchema,
         }).catch(() => null);
@@ -229,11 +219,7 @@ function BuyerView({ listing }: { listing: ListingDetail }) {
               {listing.viewer.canBuy ? (
                 <View className="gap-sm">
                   <Button size="lg" loading={buying} onPress={() => void buyNow()}>
-                    <Text>
-                      {listing.status === "reserved"
-                        ? t("item.buyNow")
-                        : t("item.buyFor", { amount: formatMoney(buyerPrice, listing.currency) })}
-                    </Text>
+                    <Text>{t("item.buyFor", { amount: formatMoney(buyerPrice, listing.currency) })}</Text>
                   </Button>
                   {listing.viewer.canOffer ? (
                     <Pressable

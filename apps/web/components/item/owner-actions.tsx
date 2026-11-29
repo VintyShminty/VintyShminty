@@ -135,7 +135,7 @@ function BuzzDialog({ listingId, open, onClose }: { listingId: string; open: boo
 
 /**
  * What you can do with your own listing, the same as the app's own item view: edit (or continue a draft), give it
- * buzz, mark as reserved, hide or show again, mark as sold, delete. Every change asks the server and then refreshes
+ * buzz, hide or show again, mark as sold, delete. Every change asks the server and then refreshes
  * the page, so the status note, the badges and the numbers above come back right.
  */
 export function OwnerActions({ listing, lang }: { listing: ListingDetail; lang: string }) {
@@ -203,16 +203,6 @@ export function OwnerActions({ listing, lang }: { listing: ListingDetail; lang: 
         </button>
       ) : null}
       {listing.status === "active" ? (
-        <button type="button" onClick={() => move("reserved")} disabled={busy} className={outline}>
-          {t("listing.markReserved")}
-        </button>
-      ) : null}
-      {listing.status === "reserved" ? (
-        <button type="button" onClick={() => move("active")} disabled={busy} className={outline}>
-          {t("listing.unreserve")}
-        </button>
-      ) : null}
-      {listing.status === "active" ? (
         <button type="button" onClick={() => move("hidden")} disabled={busy} className={outline}>
           {t("listing.hide")}
         </button>
@@ -222,7 +212,7 @@ export function OwnerActions({ listing, lang }: { listing: ListingDetail; lang: 
           {t("listing.unhide")}
         </button>
       ) : null}
-      {listing.status === "active" || listing.status === "reserved" ? (
+      {listing.status === "active" ? (
         <button type="button" onClick={() => setConfirming("sold")} disabled={busy} className={outline}>
           {t("listing.markSold")}
         </button>
@@ -261,4 +251,4 @@ export function OwnerActions({ listing, lang }: { listing: ListingDetail; lang: 
   );
 }
 
-type UpdateStatus = "active" | "hidden" | "reserved" | "sold";
+type UpdateStatus = "active" | "hidden" | "sold";
