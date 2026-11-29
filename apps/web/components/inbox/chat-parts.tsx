@@ -1,7 +1,7 @@
 "use client";
 
 import { type ConversationDetail, formatPrice } from "@vinty/shared";
-import { Check, ChevronRight, Clock, X } from "lucide-react";
+import { Check, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -34,11 +34,7 @@ export function ItemStrip({ lang, listing }: { lang: string; listing: Conversati
           {sold ? null : <PricePill amountMinor={listing.buyerPriceMinor} currency={listing.currency} />}
         </span>
       </span>
-      {listing.status === "sold" ? (
-        <Badge variant="success" icon={Check} label={t("listing.sold")} />
-      ) : listing.status === "reserved" ? (
-        <Badge variant="warning" icon={Clock} label={t("listing.reserved")} />
-      ) : null}
+      {listing.status === "sold" ? <Badge variant="success" icon={Check} label={t("listing.sold")} /> : null}
       <ChevronRight size={18} className="shrink-0 text-text-3 rtl:rotate-180" aria-hidden />
     </Link>
   );

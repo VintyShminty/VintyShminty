@@ -17,6 +17,7 @@ import {
   canActorCancel,
   canActorTransition,
   cancelReasonFor,
+  isForSale,
   isWithinDisputeWindow,
   nextOrderStatus,
   type OrderCancelReason,
@@ -33,6 +34,7 @@ import { loadSellerSummaries } from "./discovery.js";
 import { ApiError } from "./errors.js";
 import { notifyEvent } from "./event-notify.js";
 import { refreshSellerCounts } from "./listings.js";
+import { closeAcceptedOffersOnSold } from "./offers.js";
 import { notifyReferralRewarded, rewardReferralOnCompletion } from "./referrals.js";
 import { leaveAutomaticReview, presentReviews, reviewsOfOrder } from "./reviews.js";
 import { DAY_MS, HOUR_MS, loadOrderSettings, type OrderSettings } from "./settings.js";
@@ -125,20 +127,25 @@ function orderData(run: Run, extra: Record<string, unknown> = {}) {
   };
 }
 
-/** Puts the items back on sale. Only listings still held or sold by this very order are touched. */
+/**
+ * Puts the items back on sale, and only the ones this very order sold. An order that was never paid sold nothing
+ * (D-069: nothing is held before payment), so it must never bring back an item someone else has bought. The one
+ * thing it lets go of is a hold left over from before D-069.
+ */
 async function putItemsBackOnSale(run: Run) {
   const ids = run.items.flatMap((i) => (i.listingId ? [i.listingId] : []));
   if (ids.length === 0) return;
+  const leftoverHold = and(
+    eq(listings.status, "reserved"),
+    eq(listings.reservedForUserId, run.order.buyerId),
+  );
   const back = await run.tx
     .update(listings)
     .set({ status: "active", reservedForUserId: null, reservedUntil: null, soldAt: null })
     .where(
       and(
         inArray(listings.id, ids),
-        or(
-          and(eq(listings.status, "reserved"), eq(listings.reservedForUserId, run.order.buyerId)),
-          eq(listings.status, "sold"),
-        ),
+        run.order.paidAt !== null ? or(leftoverHold, eq(listings.status, "sold")) : leftoverHold,
       ),
     )
     .returning({ id: listings.id });
@@ -161,23 +168,24 @@ async function applyStep(
   switch (event) {
     case "pay": {
       const listingIds = run.items.flatMap((i) => (i.listingId ? [i.listingId] : []));
-      const held = await tx
-        .select({ id: listings.id, status: listings.status, reservedForUserId: listings.reservedForUserId })
+      // First to pay wins (D-069). The rows are locked, so two people paying at once go one after the other and
+      // the second finds the item sold. An order of several items is all or nothing.
+      const rows = await tx
+        .select({ id: listings.id, status: listings.status })
         .from(listings)
         .where(inArray(listings.id, listingIds))
         .orderBy(listings.id)
         .for("update");
-      if (
-        held.length !== listingIds.length ||
-        held.some((l) => l.status !== "reserved" || l.reservedForUserId !== order.buyerId)
-      ) {
-        throw new ApiError(409, "listing_unavailable", "This item is no longer held for you");
+      if (rows.length !== listingIds.length || rows.some((l) => !isForSale(l.status))) {
+        throw new ApiError(409, "listing_unavailable", "This item was just sold");
       }
       await tx
         .update(listings)
         .set({ status: "sold", soldAt: now, reservedForUserId: null, reservedUntil: null })
         .where(inArray(listings.id, listingIds));
       for (const id of listingIds) run.listingsChanged.add(id);
+      // Everyone else who was about to buy the same item is told, once this payment is safely saved.
+      run.after.push(() => closeOthersAfterSale(run.app, order.id, order.buyerId, listingIds, now));
       // SIMULATED: no card is asked for and no money moves. The row says so.
       await tx.insert(payments).values({
         orderId: order.id,
@@ -402,6 +410,40 @@ async function applyStep(
   return patch;
 }
 
+/**
+ * An item was just paid for. Other people's open checkouts for it are cancelled and other people's accepted offers
+ * on it end, each with a note to that buyer. Runs after the winning payment is saved: doing it inside would make
+ * two payments wait on each other.
+ */
+async function closeOthersAfterSale(
+  app: App,
+  orderId: string,
+  buyerId: string,
+  listingIds: string[],
+  now: Date,
+): Promise<void> {
+  if (listingIds.length === 0) return;
+  const others = await app.db
+    .selectDistinct({ id: orders.id })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .where(
+      and(
+        inArray(orderItems.listingId, listingIds),
+        eq(orders.status, "pending_payment"),
+        ne(orders.id, orderId),
+      ),
+    );
+  for (const other of others) {
+    try {
+      await transitionOrder(app, other.id, "cancel", SYSTEM_ACTOR, { cancelReason: "item_unavailable", now });
+    } catch (err) {
+      app.log.error({ err, orderId: other.id }, "could not close a checkout for a sold item");
+    }
+  }
+  await closeAcceptedOffersOnSold(app, listingIds, buyerId, now);
+}
+
 /** People who hearted a sold item hear that it is gone. */
 async function notifyFavouriters(run: Run, listingIds: string[]) {
   const rows = await run.app.db
@@ -444,6 +486,10 @@ export async function transitionOrder(
   const run = await app.db.transaction(async (tx) => {
     const [locked] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update").limit(1);
     if (!locked) throw ApiError.notFound();
+    // Paying a checkout that was closed because someone else bought the item gets the plain answer: it is sold.
+    if (event === "pay" && locked.status === "cancelled" && locked.cancelReason === "item_unavailable") {
+      throw new ApiError(409, "listing_unavailable", "This item was just sold");
+    }
     const items = await tx
       .select()
       .from(orderItems)

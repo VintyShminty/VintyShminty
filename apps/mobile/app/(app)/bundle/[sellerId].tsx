@@ -106,10 +106,7 @@ export default function BundleScreen() {
   const items = useMemo(() => listings.data?.pages.flatMap((p) => p.items) ?? [], [listings.data]);
   const b = bundle.data;
   const chosen = useMemo(
-    () =>
-      new Set(
-        b?.items.filter((i) => i.status === "active" || i.status === "reserved").map((i) => i.listingId),
-      ),
+    () => new Set(b?.items.filter((i) => i.status === "active").map((i) => i.listingId)),
     [b],
   );
   const rows = useMemo(() => {

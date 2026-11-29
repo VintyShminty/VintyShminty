@@ -1,6 +1,6 @@
 import type { MyListingCard } from "@vinty/shared";
 import { Image } from "expo-image";
-import { Check, Clock, EyeOff, Pencil, TrendingDown, Zap } from "lucide-react-native";
+import { Check, EyeOff, Pencil, TrendingDown, Zap } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 import { Badge } from "@/components/ui/badge";
@@ -23,8 +23,6 @@ function OwnListingCard({ listing, onPress }: { listing: MyListingCard; onPress:
   const badge =
     listing.status === "sold" ? (
       <Badge variant="success" icon={Check} label={t("listing.sold")} />
-    ) : listing.status === "reserved" ? (
-      <Badge variant="warning" icon={Clock} label={t("listing.reserved")} />
     ) : listing.status === "hidden" ? (
       <Badge variant="neutral" icon={EyeOff} label={t("listing.hidden")} />
     ) : listing.status === "draft" ? (

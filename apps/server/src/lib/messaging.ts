@@ -18,6 +18,7 @@ import {
   type Message,
   type MessageKind,
   type SendMessageInput,
+  shownStatus,
   type UnreadCounts,
   type UserSummary,
 } from "@vinty/shared";
@@ -243,7 +244,7 @@ export async function presentConversationRows(
       listing: {
         id: r.c.listingId,
         title: r.listingTitle,
-        status: r.listingStatus,
+        status: shownStatus(r.listingStatus),
         photoUrl: r.coverKey ? app.storage.publicUrl(r.coverKey) : null,
         priceMinor: r.listingPriceMinor ?? 0,
         currency: r.listingCurrency,

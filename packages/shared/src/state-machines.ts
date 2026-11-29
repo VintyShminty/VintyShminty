@@ -65,7 +65,7 @@ export function isFinalOrderStatus(status: OrderStatus): boolean {
   return FINAL_ORDER_STATUSES.includes(status);
 }
 
-/** Order statuses where the listing stays reserved for the buyer. */
+/** Order statuses that used to hold the listing for the buyer. Nothing is held any more (D-069). */
 export const LISTING_HELD_ORDER_STATUSES: readonly OrderStatus[] = ["pending_payment"];
 
 /** Offer state machine. Only a pending offer can change. */

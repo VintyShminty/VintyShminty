@@ -1,7 +1,7 @@
 import type { ConversationDetail } from "@vinty/shared";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { Check, Clock } from "lucide-react-native";
+import { Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 import { Badge } from "@/components/ui/badge";
@@ -44,11 +44,7 @@ function ItemStrip({ listing }: { listing: ConversationDetail["listing"] }) {
           {formatMoney(listing.priceMinor, listing.currency)}
         </Text>
       </View>
-      {listing.status === "sold" ? (
-        <Badge variant="success" icon={Check} label={t("listing.sold")} />
-      ) : listing.status === "reserved" ? (
-        <Badge variant="warning" icon={Clock} label={t("listing.reserved")} />
-      ) : null}
+      {listing.status === "sold" ? <Badge variant="success" icon={Check} label={t("listing.sold")} /> : null}
       <ForwardIcon />
     </Pressable>
   );

@@ -44,7 +44,7 @@ export const myBumpsQuery = () =>
   });
 
 /**
- * True once we know the person has never posted anything (no listing for sale, reserved, sold or hidden), so the
+ * True once we know the person has never posted anything (no listing for sale, sold or hidden), so the
  * sell form shows the first time photo tips (D-067). False while loading, so a seasoned seller never sees them flash.
  * Same key and address as the For sale list on the profile.
  */
@@ -62,7 +62,7 @@ export function useFirstListing(enabled: boolean): boolean {
   });
   const counts = data?.pages[0]?.counts;
   if (!enabled || !counts) return false;
-  return counts.active + counts.reserved + counts.sold + counts.hidden === 0;
+  return counts.active + counts.sold + counts.hidden === 0;
 }
 
 /** After any change to a listing, the own lists, the feed and the numbers on the profile are asked for again. */

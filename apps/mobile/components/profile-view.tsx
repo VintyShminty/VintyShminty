@@ -537,7 +537,7 @@ function ProfileView({ userId, isSelf }: { userId: string; isSelf: boolean }) {
                 showsHorizontalScrollIndicator={false}
                 contentContainerClassName="gap-sm px-lg pt-lg"
               >
-                {(["active", "draft", "reserved", "sold", "hidden"] as const).map((key) => (
+                {(["active", "draft", "sold", "hidden"] as const).map((key) => (
                   <Chip
                     key={key}
                     label={t(`profile.ownStatus.${key}`)}

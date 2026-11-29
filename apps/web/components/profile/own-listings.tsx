@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatPrice, type MyListingCard, type MyListingsPage, myListingsPageSchema } from "@vinty/shared";
-import { Check, Clock, EyeOff, Pencil, TrendingDown, Zap } from "lucide-react";
+import { Check, EyeOff, Pencil, TrendingDown, Zap } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,8 +26,6 @@ function OwnCard({ listing, lang }: { listing: MyListingCard; lang: string }) {
   const badge =
     listing.status === "sold" ? (
       <Badge variant="success" icon={Check} label={t("listing.sold")} />
-    ) : listing.status === "reserved" ? (
-      <Badge variant="warning" icon={Clock} label={t("listing.reserved")} />
     ) : listing.status === "hidden" ? (
       <Badge variant="neutral" icon={EyeOff} label={t("listing.hidden")} />
     ) : draft ? (

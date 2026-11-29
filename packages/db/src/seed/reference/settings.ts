@@ -19,7 +19,8 @@ export const platformSettingSeed: { key: string; value: unknown; description: st
   {
     key: "checkout_hold_minutes",
     value: 30,
-    description: "Minutes a listing stays reserved while an order waits for payment",
+    description:
+      "Minutes a buyer has to pay an open checkout before it closes. Nothing is held meanwhile (D-069)",
   },
   {
     key: "ship_by_days",

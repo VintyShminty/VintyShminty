@@ -18,6 +18,7 @@ import {
   type ReferenceData,
   SEARCH_TOTAL_CAP,
   type SearchFilters,
+  shownStatus,
   UNDER_50_MINOR,
   type UserSummary,
 } from "@vinty/shared";
@@ -484,7 +485,7 @@ export async function toCards(
     const photoRows = extraPhotos.get(l.id);
     return {
       id: l.id,
-      status: l.status,
+      status: shownStatus(l.status),
       title: l.title,
       brandName: l.brandName,
       brandId: l.brandId,

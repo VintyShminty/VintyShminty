@@ -3,6 +3,7 @@ import { listingColours, listingPhotos, listingPriceHistory, listings, profiles 
 import {
   createListingInputSchema,
   errorResponseSchema,
+  FOR_SALE_STATUSES,
   idSchema,
   listingDetailSchema,
   listingDraftInputSchema,
@@ -13,7 +14,7 @@ import {
   replaceListingPhotosInputSchema,
   updateListingStatusInputSchema,
 } from "@vinty/shared";
-import { and, asc, desc, eq, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, ne, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { decodeCursor, encodeCursor } from "../lib/cursor.js";
@@ -42,19 +43,11 @@ const errors = {
 
 /** Which state changes the seller may make by hand (docs/blueprint/data-model.md, Listing states). */
 const MANUAL_TRANSITIONS: Record<string, readonly string[]> = {
-  active: ["hidden", "reserved", "sold"],
+  active: ["hidden", "sold"],
   hidden: ["active"],
-  reserved: ["active", "sold"],
+  // Nobody can set an item aside any more (D-069). One left over from before can still be shown, hidden or sold.
+  reserved: ["active", "hidden", "sold"],
 };
-
-/** True while the item is held for one buyer (an open checkout or an accepted offer) and that hold has not run out. */
-function heldForBuyer(row: { status: string; reservedForUserId: string | null; reservedUntil: Date | null }) {
-  return (
-    row.status === "reserved" &&
-    row.reservedForUserId !== null &&
-    (row.reservedUntil === null || row.reservedUntil.getTime() > Date.now())
-  );
-}
 
 /** The AI check reads only the first photos, so only a change among them is worth checking again. */
 function firstPhotosChanged(before: string[], after: string[]): boolean {
@@ -204,7 +197,14 @@ const listingRoutes: FastifyPluginAsyncZod<{ listingChecker: ListingChecker }> =
         .where(
           and(
             eq(listings.sellerId, userId),
-            status ? eq(listings.status, status) : ne(listings.status, "removed"),
+            // Nothing is reserved any more (D-069): a leftover sits with the items for sale, and that tab is empty.
+            status === "active"
+              ? inArray(listings.status, [...FOR_SALE_STATUSES])
+              : status === "reserved"
+                ? sql`false`
+                : status
+                  ? eq(listings.status, status)
+                  : ne(listings.status, "removed"),
             cursor
               ? or(
                   lt(listings.updatedAt, new Date(cursor.u)),
@@ -225,7 +225,10 @@ const listingRoutes: FastifyPluginAsyncZod<{ listingChecker: ListingChecker }> =
         MyListingStatus,
         number
       >;
-      for (const c of countRows) if (c.status in counts) counts[c.status as MyListingStatus] = c.n;
+      for (const c of countRows) {
+        const key = c.status === "reserved" ? "active" : c.status;
+        if (key in counts) counts[key as MyListingStatus] += c.n;
+      }
 
       const sizeLabels = new Map<string, string>();
       for (const g of reference.sizeGroups) for (const s of g.sizes) sizeLabels.set(s.id, s.label);
@@ -444,14 +447,11 @@ const listingRoutes: FastifyPluginAsyncZod<{ listingChecker: ListingChecker }> =
           "Our team hid this listing, so it cannot go live again",
         );
       }
-      if (heldForBuyer(row)) {
-        throw ApiError.conflict("A buyer is in the middle of buying this item. Try again a little later");
-      }
       const changed = await db
         .update(listings)
         .set({
           status: next,
-          // Reserved by hand holds the item for nobody in particular. Any other state clears the hold.
+          // Clears a hold left over from before D-069.
           reservedForUserId: null,
           reservedUntil: null,
           ...(next === "sold" ? { soldAt: new Date() } : {}),
@@ -482,10 +482,6 @@ const listingRoutes: FastifyPluginAsyncZod<{ listingChecker: ListingChecker }> =
       // A listing that was part of an order stays, so the order keeps its history. The seller can hide it.
       if (row.status !== "draft" && (await hasOrders(db, row.id))) {
         throw ApiError.conflict("This listing has an order. Hide it instead");
-      }
-      // Deleting takes the chats and offers about the item with it, so not while a buyer holds it.
-      if (heldForBuyer(row)) {
-        throw ApiError.conflict("A buyer is in the middle of buying this item. Try again a little later");
       }
       const keys = await photoKeysOf(row.id);
       await db.delete(listings).where(eq(listings.id, row.id));

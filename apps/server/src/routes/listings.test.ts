@@ -400,7 +400,7 @@ describe.skipIf(!databaseUrl)("selling", () => {
       expect(empty.statusCode).toBe(400);
     });
 
-    it("reserves, unreserves, hides, shows and sells by hand, and refuses the rest", async () => {
+    it("hides, shows and sells by hand, and refuses the rest, setting aside included", async () => {
       const move = (status: string) =>
         ctx.app.inject({
           method: "PATCH",
@@ -408,9 +408,8 @@ describe.skipIf(!databaseUrl)("selling", () => {
           headers: bearer(seller.token),
           payload: { status },
         });
-      expect((await move("reserved")).json().status).toBe("reserved");
-      expect((await move("hidden")).statusCode).toBe(409);
-      expect((await move("active")).json().status).toBe("active");
+      // Nobody can set an item aside any more (D-069).
+      expect((await move("reserved")).statusCode).toBe(400);
       expect((await move("hidden")).json().status).toBe("hidden");
       expect((await move("sold")).statusCode).toBe(409);
       expect((await move("active")).json().status).toBe("active");

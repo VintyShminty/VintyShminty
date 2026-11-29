@@ -1,6 +1,7 @@
 import { blocks, follows, listings, profiles, reviews, users } from "@vinty/db";
 import {
   errorResponseSchema,
+  FOR_SALE_STATUSES,
   feedPageSchema,
   idSchema,
   publicProfileSchema,
@@ -68,9 +69,12 @@ const userRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!owner || owner.deletedAt) throw ApiError.notFound();
 
       const viewerId = await viewerIdOf(request);
+      // Sold items are for their owner only. Anyone else gets an empty page, so older app copies show nothing
+      // instead of an error.
+      if (status === "sold" && viewerId !== id) return { items: [], nextCursor: null };
       const reference = await app.reference.get();
-      // The Active chip holds reserved items too. A seller on holiday still shows their own page.
-      const statuses = status === "sold" ? (["sold"] as const) : (["active", "reserved"] as const);
+      // A seller on holiday still shows their own page. "reserved" is a leftover of before D-069, shown as for sale.
+      const statuses = status === "sold" ? (["sold"] as const) : FOR_SALE_STATUSES;
       const where = [
         eq(listings.sellerId, id),
         inArray(listings.status, [...statuses]),

@@ -61,7 +61,7 @@ export function notificationText(n: AppNotification, t: TFunction): string {
       const variant =
         reason === "refunded"
           ? "refunded"
-          : reason === "payment_expired" || reason === "shipping_timeout"
+          : reason === "payment_expired" || reason === "shipping_timeout" || reason === "item_unavailable"
             ? reason
             : by === "buyer" || by === "seller"
               ? by
@@ -100,8 +100,10 @@ export function notificationText(n: AppNotification, t: TFunction): string {
       if (known === "welcome_back") return t(key("platform_welcome_back"));
       return t(key("platform_message"));
     }
-    case "new_message":
     case "offer_expired":
+      // The offer ended early because someone else bought the item.
+      return t(key(str(data.reason) === "sold" ? "offer_expired_sold" : "offer_expired"), { name, title });
+    case "new_message":
     case "favourite_sold":
     case "new_follower":
     case "followed_seller_new_item":

@@ -194,6 +194,16 @@ export const listingDetailSchema = listingCardSchema.extend({
 });
 export type ListingDetail = z.infer<typeof listingDetailSchema>;
 
+/**
+ * For sale to anyone. Nothing sets "reserved" any more (D-069: an item is free until someone pays for it). A row
+ * left over from before that still counts as for sale, so it can be bought until the daily job tidies it.
+ */
+export const FOR_SALE_STATUSES = ["active", "reserved"] as const;
+export const isForSale = (status: string): boolean => status === "active" || status === "reserved";
+/** The state as screens are told it: a leftover "reserved" row reads as for sale. */
+export const shownStatus = <T extends string>(status: T): T =>
+  status === "reserved" ? ("active" as T) : status;
+
 export const MY_LISTING_STATUSES = ["draft", "active", "reserved", "sold", "hidden"] as const;
 export type MyListingStatus = (typeof MY_LISTING_STATUSES)[number];
 
@@ -224,11 +234,11 @@ export const myListingsPageSchema = pageSchema(myListingCardSchema).extend({
 export type MyListingsPage = z.infer<typeof myListingsPageSchema>;
 
 /**
- * PATCH /v1/listings/:id/status. The seller pauses (hidden) and shows again (active), holds it for someone
- * (reserved) and marks it sold by hand. Selling through an order arrives with Milestone 5.
+ * PATCH /v1/listings/:id/status. The seller pauses (hidden), shows again (active) and marks it sold by hand.
+ * Nobody can set an item aside any more (D-069).
  */
 export const updateListingStatusInputSchema = z.object({
-  status: z.enum(["active", "hidden", "reserved", "sold"]),
+  status: z.enum(["active", "hidden", "sold"]),
 });
 export type UpdateListingStatusInput = z.infer<typeof updateListingStatusInputSchema>;
 

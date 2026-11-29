@@ -1,5 +1,5 @@
 import { formatPrice, type ListingDetail } from "@vinty/shared";
-import { Check, Clock, EyeOff, Moon, Pencil, TrendingDown } from "lucide-react";
+import { Check, EyeOff, Moon, Pencil, TrendingDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -33,7 +33,6 @@ type Params = Promise<{ lang: string; id: string }>;
 
 const OWN_STATUS = {
   draft: { variant: "neutral", icon: Pencil },
-  reserved: { variant: "warning", icon: Clock },
   hidden: { variant: "neutral", icon: EyeOff },
   sold: { variant: "success", icon: Check },
 } as const;
@@ -74,10 +73,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title: { absolute: title },
     description,
     alternates: alternatesFor(lang, path),
-    robots:
-      listing.status === "active" || listing.status === "reserved" || listing.status === "sold"
-        ? undefined
-        : { index: false },
+    robots: listing.status === "active" || listing.status === "sold" ? undefined : { index: false },
     // og:type "product" is written in the page itself, Next's own list of types has no product.
     openGraph: {
       title,
@@ -159,7 +155,6 @@ export default async function ItemPage({
   ]);
 
   const sold = listing.status === "sold";
-  const reserved = listing.status === "reserved";
   const isOwner = listing.viewer.isOwner;
   const price = listing.priceMinor ?? 0;
   const buyerPrice = listing.buyerPriceMinor ?? price;
@@ -177,7 +172,6 @@ export default async function ItemPage({
     lang,
     conversationId: listing.viewer.conversationId,
     priceMinor: price,
-    reserved,
     canBuy: listing.viewer.canBuy,
     canOffer: listing.viewer.canOffer,
     buyerPriceMinor: buyerPrice,
@@ -195,7 +189,7 @@ export default async function ItemPage({
       "@type": "Offer",
       price: (price / 100).toFixed(2),
       priceCurrency: listing.currency,
-      availability: sold || reserved ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
+      availability: sold ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
       itemCondition: "https://schema.org/UsedCondition",
     },
   };
@@ -232,10 +226,7 @@ export default async function ItemPage({
           <div className="flex flex-col gap-lg lg:rounded-window lg:border lg:border-border lg:p-xl">
             {isOwner ? (
               <>
-                {listing.status === "sold" ||
-                listing.status === "reserved" ||
-                listing.status === "hidden" ||
-                listing.status === "draft" ? (
+                {listing.status === "sold" || listing.status === "hidden" || listing.status === "draft" ? (
                   <div className="flex items-center gap-sm">
                     <Badge
                       variant={OWN_STATUS[listing.status].variant}
@@ -253,11 +244,6 @@ export default async function ItemPage({
               <div className="flex items-center gap-sm">
                 <Badge variant="success" icon={Check} label={t("listing.sold")} />
                 <p className="flex-1 text-body-sm text-text-3">{t("item.soldNote")}</p>
-              </div>
-            ) : reserved ? (
-              <div className="flex items-center gap-sm">
-                <Badge variant="warning" icon={Clock} label={t("listing.reserved")} />
-                <p className="flex-1 text-body-sm text-text-3">{t("item.reservedNote")}</p>
               </div>
             ) : null}
 

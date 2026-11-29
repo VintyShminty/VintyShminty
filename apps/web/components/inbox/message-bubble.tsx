@@ -327,8 +327,8 @@ function OfferBubble({
       {status === "accepted" ? (
         <p className="pb-md ps-[29px] pe-[14px] text-card-desc text-text-3">
           {role === "buyer"
-            ? t("offer.bubble.reservedForYou", { time: until })
-            : t("offer.bubble.reservedForThem", { time: until })}
+            ? t("offer.bubble.priceForYou", { time: until })
+            : t("offer.bubble.priceForThem", { time: until })}
         </p>
       ) : null}
       {failed ? (
@@ -359,7 +359,8 @@ function OfferBubble({
 function systemText(message: Message, t: (key: string, options?: Record<string, unknown>) => string): string {
   const event = message.systemEvent;
   if (!event) return t("chat.system.other");
-  const payload = (message.payload ?? {}) as { amountMinor?: number };
+  const payload = (message.payload ?? {}) as { amountMinor?: number; reason?: string };
+  if (event === "offer_expired" && payload.reason === "sold") return t("chat.system.offer_expired_sold");
   if (event === "offer_accepted" && typeof payload.amountMinor === "number") {
     return t("chat.system.offer_acceptedAmount", { amount: formatPrice(payload.amountMinor, "ILS") });
   }

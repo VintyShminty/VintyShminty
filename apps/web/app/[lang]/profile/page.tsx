@@ -115,7 +115,7 @@ export default async function ProfilePage({
         {tab === "listings" ? (
           <>
             <nav aria-label={t("web.seller.statusLabel")} className="mb-lg flex flex-wrap gap-sm">
-              {(["active", "draft", "reserved", "sold", "hidden"] as const).map((key) => (
+              {(["active", "draft", "sold", "hidden"] as const).map((key) => (
                 <Chip
                   key={key}
                   href={statusHref(key)}

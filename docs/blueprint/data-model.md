@@ -956,10 +956,7 @@ stateDiagram-v2
     draft --> active : publish
     active --> hidden : seller hides
     hidden --> active : seller shows again
-    active --> reserved : checkout starts or offer accepted
-    reserved --> active : checkout cancelled or hold expired
-    reserved --> sold : order paid
-    active --> sold : order paid
+    active --> sold : order paid (first to pay wins) or seller marks it sold
     sold --> active : order cancelled or refunded
     active --> removed : moderator removes
     hidden --> removed : moderator removes
@@ -971,7 +968,7 @@ stateDiagram-v2
 |---|---|---|---|
 | `draft` | Saved from the "Save changes before closing?" dialog or an unfinished form | No, only to the seller | No |
 | `active` | For sale | Yes | Buy now, offer, message |
-| `reserved` | Held for one buyer, either while an order waits for payment or after an accepted offer. `reserved_for_user_id` and `reserved_until` say who and until when | Yes, with a Reserved badge | Only the reserved buyer can buy |
+| `reserved` | Not used any more (D-069, 2026-11-29): an item is for sale until the moment someone pays for it. Nothing sets this state. A row left in it from before counts as `active` everywhere (`isForSale`, `shownStatus` in `packages/shared/src/listings.ts`) and the daily job puts it back to `active` | As `active` | As `active` |
 | `sold` | A paid order exists | Not in the feed. Still reachable from Favourites and the seller's Sold chip, shown with the green Sold band | No |
 | `hidden` | The seller paused it, or holiday mode is on | No | No |
 | `removed` | A moderator took it down. `status_reason` says why | No | No |
@@ -1014,7 +1011,7 @@ Used by: Home feed, Search, Catalog, Brand page, Item page, Favourites, Sell for
 | `bumped_until` | timestamptz | yes | While in the future the card shows the Buzzing badge. The end step sets it back to empty once it has passed (the history stays in `bumps`) |
 | `published_at` | timestamptz | yes |  |
 | `sold_at` | timestamptz | yes |  |
-| `reserved_for_user_id` | uuid | yes | refers to users.id, on delete set null. Only set while status is reserved |
+| `reserved_for_user_id` | uuid | yes | refers to users.id, on delete set null. Not written any more (D-069), only cleared |
 | `reserved_until` | timestamptz | yes |  |
 | `search_vector` | tsvector | yes | generated, read only. tsvector built from title and brand (weight A) and description (weight B), using the simple text search configuration so it works for Hebrew and English |
 | `created_at` | timestamptz | no | default now() |
@@ -1435,7 +1432,7 @@ An order is one checkout between one buyer and one seller for one or more listin
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending_payment : create (checkout opens, listing reserved)
+    [*] --> pending_payment : create (checkout opens, nothing is held)
     pending_payment --> paid : pay (simulated, always succeeds)
     pending_payment --> cancelled : cancel (buyer leaves, payment fails, hold expires)
     paid --> shipped : ship (seller taps Mark as shipped)
@@ -1454,7 +1451,7 @@ stateDiagram-v2
 
 | Status | What the buyer sees | What the seller sees | Listing | Seller balance |
 |---|---|---|---|---|
-| `pending_payment` | Checkout open | Nothing yet | `reserved` for the buyer for 30 minutes | None |
+| `pending_payment` | Checkout open, 30 minutes to pay | Nothing yet | Stays `active`. Several buyers can have a checkout open for the same item, the first to pay gets it and the others are cancelled with `item_unavailable` (D-069) | None |
 | `paid` | Purchase successful | Sold, Mark as shipped button | `sold` | Pending credit |
 | `shipped` | Order shipped, I received it button | Order shipped | `sold` | Pending credit |
 | `delivered` | Delivered, I received it button | Delivered | `sold` | Pending credit |
@@ -2122,7 +2119,7 @@ These need an answer from Eden before or during the milestone named. Each has a 
 7. **Brands that are not on the list (Milestone 2).** Default: a fixed list that Eden extends, plus a Request a brand link.
 8. **Electronics and Brand and Size rows (Milestone 2).** The spec could not confirm whether electronics hide them. Default: Brand optional, Size hidden.
 9. **Offer rules (Milestone 5).** Defaults: 10 offers per day per buyer, an offer expires after 48 hours, an accepted offer holds the item for 24 hours, and the offer presets are 10 percent and 20 percent off below a price band and 5 percent and 10 percent off above it (the spec saw both, the band edge is unknown).
-10. **Checkout hold and shipping deadlines (Milestone 5).** Defaults: an item is reserved for 30 minutes while an order waits for payment, the seller has 5 days to ship, and an order completes by itself 48 hours after delivery.
+10. **Checkout time and shipping deadlines (Milestone 5).** Defaults: an open checkout closes after 30 minutes without payment (nothing is held meanwhile, D-069), the seller has 5 days to ship, and an order completes by itself 48 hours after delivery.
 11. **Dispute window (Milestone 5).** The spec says report within 2 days of delivery. Default: the same, with support as the only referee.
 12. **Withdrawals (Milestone 5).** Version 1 only writes a pretend withdrawal row. A real bank account, identity check and tax reports are out of scope. Do we store the bank account holder name for display?
 13. **Free bumps (Milestone 6).** Default: unlimited. Should there be a daily cap per seller while they are free?

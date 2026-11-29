@@ -100,9 +100,8 @@ describe.skipIf(!databaseUrl)("offer and order events over the socket", () => {
       expect(dividers.map((p) => (p.message as { systemEvent: string }).systemEvent)).toEqual([
         "offer_accepted",
       ]);
-      expect(named(side.seen, "listing:updated")).toEqual([
-        { listingId, status: "reserved", priceMinor: 9000 },
-      ]);
+      // Accepting holds nothing (D-069), so the item itself did not change.
+      expect(named(side.seen, "listing:updated")).toEqual([]);
     }
     expect(named(b.seen, "notification:new").map((p) => (p.notification as { type: string }).type)).toContain(
       "offer_accepted",
@@ -168,7 +167,7 @@ describe.skipIf(!databaseUrl)("offer and order events over the socket", () => {
     ).json();
     await call("POST", `/v1/orders/${order.id}/pay`, buyer.token);
     await pause(400);
-    expect(named(x.seen, "listing:updated").map((p) => p.status)).toEqual(["reserved", "sold"]);
+    expect(named(x.seen, "listing:updated").map((p) => p.status)).toEqual(["sold"]);
     expect(named(x.seen, "notification:new").map((p) => (p.notification as { type: string }).type)).toEqual([
       "favourite_sold",
     ]);
