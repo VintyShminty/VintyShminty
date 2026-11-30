@@ -74,9 +74,9 @@ An index only. The full text and reasoning live where the link points. When a de
 | D-065 | The Explore panel follows the account (Men first when you shop only Men), lists every main category and animates | Merged, 2026-11-27 (#176). Changes D-052, D-054, D-055 |
 | D-066 | Your own shopping group leads Home, interest outside it fades in 7 days and comes back when you look again | Merged, 2026-11-27 (#179, one-time cleanup #181). Builds on D-048 |
 | D-067 | First time sellers get three photo tips in the photo box and a drawn "Photos that sell" example on the first tap | Merged, 2026-11-27 (#180). Example shows once per person per device since 2026-11-28 (#187) |
-| D-068 | The brand blue goes a step darker (#1E3B8F), the bell shows a dot instead of a number | Merged, 2026-11-28 (#184, #185). App icon and Android icon colour wait for build 9 |
+| D-068 | The brand blue goes a step darker (#1E3B8F), the bell shows a dot instead of a number | Merged, 2026-11-28 (#184, #185). App icon colour went out with iPhone build 9 (2026-11-30), Android waits for its next build |
 | D-069 | Nothing is ever reserved: an item is for sale until someone pays, first to pay wins, an accepted offer only promises the price | Merged, 2026-11-29 (#188). Changes D-049 (bundles sell whole or not at all) |
-| D-071 | The logo is the stacked B: a solid B in three pieces, no tag (website now, app icon at build 9) | Website merged, 2026-11-30 (#194). App icons wait for build 9. Supersedes the tag of D-046 and D-060 |
+| D-071 | The logo is the stacked B: a solid B in three pieces, no tag (website now, app icon at build 9) | Merged, 2026-11-30 (#194 website, #195 app icons). In iPhone build 9, Android waits for its next build. Supersedes the tag of D-046 and D-060 |
 | O-003 | Hebrew font pairing | Closed by D-011 |
 
 General rule: where a design question is not decided, follow the product spec (the Vinted UX deconstruction) for how things work only, never its names, wording, icons or looks. Source: `docs/design.md`, D-019, `docs/originality.md`.

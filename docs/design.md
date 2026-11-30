@@ -938,6 +938,7 @@ Proposals, not rules, until explicitly promoted above.
 - **Decision:** The lead colour changes from #2446A8 to the slightly darker #1E3B8F (same hue, less light). Everything that uses the accent follows: buttons, selected chips, prices, links, the unread dots, the login code emails and the server's own pages. The tints, the chip colours and the text colours stay as they are. In the same round: the bell shows a small dot under it when there is unread news instead of a number, and the website's chats icon is a speech bubble like the app's tab bar.
 - **Rationale:** Eden asked for a slightly darker blue after seeing it side by side with the old one.
 - **Trade-off:** The website tab icon and home screen icon are recoloured. The app icon, the splash screen and the Android icon background keep #2446A8 until the next Xcode build: they are part of the app's version code (fingerprint), so changing them now would stop over the air updates reaching the builds people have. Recolour `apps/mobile/assets/images` (icon, splash-icon, favicon, android-icon-background) and `android.adaptiveIcon.backgroundColor` in `app.json` together with that build.
+- **Update 2026-11-30:** The app icon, splash screen and Android icon background are recoloured (#195) and went out with iPhone build 9, together with the new logo of D-071.
 - **Implementation:** `accent` in `packages/design/tokens.js`, `apps/server/src/lib/emails.ts`, `apps/server/src/lib/auth-error-page.ts`, `apps/web/app/icon.png` and `apple-icon.png`. Bell dot in `apps/web/components/inbox/inbox-link.tsx` and `apps/mobile/app/(app)/(tabs)/(home)/index.tsx`.
 - **References:** D-060, D-053
 
@@ -967,7 +968,7 @@ Proposals, not rules, until explicitly promoted above.
 
 - **Date:** 2026-11-30
 - **Area:** Brand, website header, website icons, app icon (at build 9)
-- **Status:** Website merged, 2026-11-30 (#194). App icons proposed, waiting for Eden's merge together with build 9
+- **Status:** Merged, 2026-11-30 (#194 website, #195 app icons). The app icons are in iPhone build 9 (TestFlight, 2026-11-30). Android gets them with its next build
 - **Decision:** The logo is a solid B built from three separate pieces: a tall bar with rounded corners at the start, and two rounded blocks at the end, the lower one a little wider, with thin gaps between all three. No tag, no string, no tilt. It is drawn in cobalt on light backgrounds and in white on cobalt. On the website it sits in front of the word Basta in the top bar and the phone menu (always B then Basta, in Hebrew too, with an 8px gap), and it is the browser tab icon, the home screen icon and the mark in the sharing preview.
 - **Choice:** Eden picked direction C of `docs/mockups/logo-options.html` over five others drawn from the name (a market stall, the word under an awning, a coat button, a sewn collar label, a market parasol from above) and over keeping the tilted tag.
 - **Rationale:** The tag was drawn for the old name and its thin lines blur at small sizes. The stacked B is the first letter of Basta, reads like folded clothes in a pile, and stays clear at the 16px browser tab size.
