@@ -173,7 +173,7 @@ Wordmark on loading screens is typographic (bold, tight tracking, soft pulse), n
 
 **Long-operation buttons.** A light sweeping around the button edge in a 2s loop while busy (native animated driver).
 
-**Images.** On load failure, hide the image and show initials/placeholder in the parent. Item photos are cropped to 3:4 with cover fit. Image optimisation (WebP, sizes) is done by the image pipeline or upload service, not build tools.
+**Images.** On load failure, hide the image and show initials/placeholder in the parent. A person without a photo shows an illustrated character, never an empty circle (D-070). Item photos are cropped to 3:4 with cover fit. Image optimisation (WebP, sizes) is done by the image pipeline or upload service, not build tools.
 
 ## Motion
 
@@ -948,6 +948,17 @@ Proposals, not rules, until explicitly promoted above.
 - **Trade-off:** A buyer whose offer was accepted can lose the item to someone who pays the full price sooner. A buyer on the payment screen can lose it to a faster one. When real card payments arrive, the seconds between pressing Pay and the bank's answer still need an invisible lock so two people are never charged for one item (Eden agreed, 2026-11-29). Today's checkout is simulated and instant, and the pay step already lets only one payment through.
 - **Implementation:** The pay step in `apps/server/src/lib/orders.ts` (locks the items, sells only if all are still for sale, then closes other open checkouts and accepted offers), `lib/checkout.ts`, `lib/offers.ts`, `lib/bundles.ts`, `routes/listings.ts`, `routes/users.ts`. `isForSale` and `shownStatus` in `packages/shared/src/listings.ts` treat a row left `reserved` from before as for sale, and the daily job in `lib/order-jobs.ts` puts such rows back to `active`. The database keeps the `reserved` value and the two hold columns, unused, so no migration is needed. States and endpoints in `docs/blueprint/data-model.md` and `docs/blueprint/api.md`.
 - **References:** D-049 (bundles), D-066, the audit in `docs/log/2026-11-28.md`
+
+### D-070 : A profile picture step in onboarding, and illustrated avatars for everyone without a photo
+
+- **Date:** 2026-11-30
+- **Area:** Onboarding, profile pictures everywhere (app, website and server)
+- **Status:** Built on `feat/profile-photo-onboarding`, not merged yet
+- **Decision:** Onboarding gets a profile picture step: in the app it is step 2 of 4 (after name and username), on the website step 1 of 3 (the website's welcome questions never had the name step). It offers Upload a photo, a tip ("a real photo helps buyers trust you as a seller") and a grid of 16 illustrated characters to choose from, and it can be skipped. Anyone without a photo now shows one of these characters instead of the grey circle with a letter: the one they chose, or else one picked from their account id, so it never changes. This reaches existing accounts too. Removing a photo in the profile editor brings the character back, and Remove photo only shows for a real photo.
+- **Rationale:** Eden wanted the photo asked for in the first onboarding and a friendlier default than the empty letter circle. He chose the flat illustrated people style, with the odd ones (bald heads, beards, mohawks, caps, pacifiers, winks, sunglasses, heavy glasses) left out. Taking the Google or Apple photo was dropped: Apple never shares one, and Eden preferred two clear choices.
+- **Trade-off:** The characters are Personas by Draftbit (CC BY 4.0), so the About page carries a credit. The profile editor can upload a photo but not choose another character yet. Deleted people still show the letter.
+- **Implementation:** The 16 pictures are PNG text inside the server (`apps/server/src/lib/avatar-presets.ts`, the recipe is in its header) and served at `/v1/avatars/p01.png` to `p16.png` (`routes/avatars.ts`, cached for a year, allowed on the website's address). A chosen one is saved as the avatar key `preset/p01`, so no table change. `avatarUrlFor` in `lib/avatars.ts` builds every avatar address. Shared rules in `packages/shared/src/avatars.ts`. App: `components/onboarding/photo-step.tsx`, `components/avatar-choices.tsx`. Website: `PhotoStep` in `components/auth/welcome-questions.tsx`, `components/avatar-choices.tsx`. Wording `onboarding.photo` in `packages/locales`, credit in `packages/locales/legal` (About).
+- **References:** D-022 (onboarding), D-029
 
 ### D-026 : Welcome turns into Log in and Sign up
 

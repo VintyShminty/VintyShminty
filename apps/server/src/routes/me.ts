@@ -26,12 +26,14 @@ import {
   deleteAccountInputSchema,
   errorResponseSchema,
   isFinalOrderStatus,
+  isPresetAvatarKey,
   meSchema,
   NOTIFICATION_CHANNELS,
   NOTIFICATION_DEFAULT_ENABLED,
   NOTIFICATION_TYPES,
   notificationPreferenceSchema,
   type OrderStatus,
+  presetIdFromKey,
   updateNotificationPreferencesInputSchema,
   updateProfileInputSchema,
   updateUserSettingsInputSchema,
@@ -90,13 +92,19 @@ const meRoutes: FastifyPluginAsyncZod = async (app) => {
       const userId = currentUserId(request);
       const input = request.body;
 
-      if (input.avatarKey && !keyBelongsToUser(input.avatarKey, "avatar", userId)) {
+      // A chosen illustration (D-070) is a shared picture, not an upload: only a known one is allowed.
+      const choseIllustration = isPresetAvatarKey(input.avatarKey);
+      if (choseIllustration && !presetIdFromKey(input.avatarKey)) {
+        throw ApiError.invalid("Unknown avatar", { avatarKey: "validation.avatar.invalid" });
+      }
+
+      if (input.avatarKey && !choseIllustration && !keyBelongsToUser(input.avatarKey, "avatar", userId)) {
         throw ApiError.invalid("That photo was not uploaded by you", {
           avatarKey: "validation.avatar.invalid",
         });
       }
 
-      if (input.avatarKey) {
+      if (input.avatarKey && !choseIllustration) {
         const size = await app.storage.size(input.avatarKey);
         if (size === null)
           throw ApiError.invalid("That photo was not uploaded", { avatarKey: "validation.avatar.invalid" });
@@ -143,7 +151,8 @@ const meRoutes: FastifyPluginAsyncZod = async (app) => {
           await tx.update(profiles).set(profileChanges).where(eq(profiles.userId, userId));
       });
 
-      if (oldAvatarKey && oldAvatarKey !== input.avatarKey) {
+      // Illustrations are shared by everyone, so only an uploaded photo is ever deleted.
+      if (oldAvatarKey && !isPresetAvatarKey(oldAvatarKey) && oldAvatarKey !== input.avatarKey) {
         void app.storage
           .remove(oldAvatarKey)
           .catch((err) => request.log.warn({ err }, "could not delete old avatar"));
@@ -423,7 +432,7 @@ const meRoutes: FastifyPluginAsyncZod = async (app) => {
           .where(eq(users.id, userId));
       });
 
-      if (before.avatarKey) {
+      if (before.avatarKey && !isPresetAvatarKey(before.avatarKey)) {
         void app.storage
           .remove(before.avatarKey)
           .catch((err) => request.log.warn({ err }, "could not delete avatar"));

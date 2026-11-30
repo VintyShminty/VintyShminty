@@ -26,6 +26,7 @@ import {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { avatarUrlFor } from "../lib/avatars.js";
 import { brandNameMatches, brandStartsWith } from "../lib/brand-search.js";
 import { decodeCursor, encodeCursor } from "../lib/cursor.js";
 import {
@@ -392,7 +393,7 @@ const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
         items: rows.slice(0, limit).map((r) => ({
           id: r.id,
           username: r.displayUsername ?? r.username,
-          avatarUrl: r.avatarKey ? app.storage.publicUrl(r.avatarKey) : null,
+          avatarUrl: avatarUrlFor(app.storage, r.id, r.avatarKey),
           ratingAverage: r.count > 0 ? Math.round((r.sum / r.count) * 100) / 100 : null,
           reviewCount: r.count,
         })),

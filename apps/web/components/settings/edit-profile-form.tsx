@@ -1,6 +1,12 @@
 "use client";
 
-import { BIO_MAX, editProfileFormSchema } from "@vinty/shared";
+import {
+  avatarPresetPath,
+  BIO_MAX,
+  editProfileFormSchema,
+  presetForUser,
+  presetIdFromUrl,
+} from "@vinty/shared";
 import { Camera } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Field, Notice, SubmitButton, TextButton } from "@/components/auth/fields";
 import { PlaceField } from "@/components/place-field";
 import { SellerAvatar } from "@/components/seller-avatar";
+import { useViewer } from "@/components/site-context";
 import { clientApi } from "@/lib/api-client";
 import { uploadAvatar } from "@/lib/avatar-upload";
 import { describeApiError } from "@/lib/describe-api-error";
@@ -43,7 +50,13 @@ export function EditProfileForm({
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const avatarUrl = photo ? photo.previewUrl : initial.avatarUrl;
+  const viewer = useViewer();
+  // Without a photo everyone shows an illustration (D-070), so removing one brings back the account's own.
+  const fallback = viewer ? avatarPresetPath(presetForUser(viewer.id)) : null;
+  const avatarUrl = photo ? (photo.previewUrl ?? fallback) : initial.avatarUrl;
+  const hasPhoto = photo
+    ? photo.key !== null
+    : Boolean(initial.avatarUrl) && !presetIdFromUrl(initial.avatarUrl);
   const dirty =
     (photo !== null && !saved) || name !== initial.name || bio !== initial.bio || city !== initial.city;
 
@@ -112,7 +125,7 @@ export function EditProfileForm({
           <TextButton onClick={() => fileInput.current?.click()} disabled={uploading}>
             {uploading ? t("editProfile.uploading") : t("editProfile.changePhoto")}
           </TextButton>
-          {avatarUrl ? (
+          {hasPhoto ? (
             <TextButton
               onClick={() => {
                 setSaved(false);

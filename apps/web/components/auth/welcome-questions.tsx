@@ -1,20 +1,30 @@
 "use client";
 
 import {
+  type AvatarPresetId,
+  avatarPresetPath,
   FIGURE_FILE,
   ONBOARDING_PICKS,
   type OnboardingPick,
   PERSONALISATION_SIZES_MAX,
+  presetAvatarKey,
+  presetIdFromUrl,
   SIZE_STEPS,
   type SizeFigure,
 } from "@vinty/shared";
-import { Check } from "lucide-react";
+import { Check, Info } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Notice } from "@/components/auth/fields";
+import { AvatarChoices } from "@/components/avatar-choices";
 import { Chip } from "@/components/chip";
+import { SellerAvatar } from "@/components/seller-avatar";
+import { useViewer } from "@/components/site-context";
 import { clientApi } from "@/lib/api-client";
+import { uploadAvatar } from "@/lib/avatar-upload";
+import { describeApiError } from "@/lib/describe-api-error";
 import { finishOnboarding } from "@/lib/onboarding";
 import { SIZE_PICTURES } from "@/lib/size-pictures";
 import { cn } from "@/lib/utils";
@@ -31,8 +41,8 @@ const ghostButton =
   "inline-flex h-12 w-full items-center justify-center rounded-control px-lg text-body font-semibold text-text-2 hover:bg-pressed";
 
 /**
- * The two short questions right after sign up, both skippable (D-022): what do you shop for, then your sizes with the
- * ink drawings (D-029). Picks and sizes are saved with the same calls as the app. Skipping or finishing marks the
+ * The short questions right after sign up, all skippable (D-022): a profile picture (a photo or an illustration,
+ * D-070), what do you shop for, then your sizes with the ink drawings (D-029). Picks and sizes are saved with the same calls as the app. Skipping or finishing marks the
  * questions as done for this person, so they come only once.
  */
 export function WelcomeQuestions({
@@ -50,7 +60,7 @@ export function WelcomeQuestions({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [picks, setPicks] = useState<OnboardingPick[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -64,7 +74,7 @@ export function WelcomeQuestions({
     // Picking nothing is the same as skipping: nothing is sent.
     if (picks.length > 0)
       void clientApi("/v1/me/onboarding-picks", { method: "POST", body: { picks }, lang }).catch(() => {});
-    setStep(2);
+    setStep(3);
   };
 
   const toggle = (pick: OnboardingPick) =>
@@ -73,16 +83,18 @@ export function WelcomeQuestions({
   return (
     <main className="mx-auto w-full max-w-[1100px] px-lg pb-2xl pt-lg md:px-xl">
       <div className="flex h-12 items-center justify-between">
-        <p className="text-body-sm text-text-3">{t("onboarding.step", { current: step, total: 2 })}</p>
+        <p className="text-body-sm text-text-3">{t("onboarding.step", { current: step, total: 3 })}</p>
         <button
           type="button"
-          onClick={step === 1 ? () => setStep(2) : done}
+          onClick={step === 3 ? done : () => setStep((step + 1) as 2 | 3)}
           className="text-body-sm font-bold text-primary hover:underline"
         >
           {t("onboarding.skip")}
         </button>
       </div>
       {step === 1 ? (
+        <PhotoStep lang={lang} onDone={() => setStep(2)} />
+      ) : step === 2 ? (
         <div className="mx-auto max-w-[520px]">
           <h1 ref={heading} className="mt-lg text-title text-text-1">
             {t("onboarding.shopFor.title")}
@@ -123,6 +135,107 @@ export function WelcomeQuestions({
         <SizesStep lang={lang} picks={picks} groups={groups} savedSizeIds={savedSizeIds} onDone={done} />
       )}
     </main>
+  );
+}
+
+type Choice = { kind: "photo"; previewUrl: string; key: string } | { kind: "preset"; id: AvatarPresetId };
+
+/** Upload a photo or choose an illustration. Skipping keeps the one picked for the account. */
+function PhotoStep({ lang, onDone }: { lang: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const viewer = useViewer();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+
+  const current = viewer?.avatarUrl ?? null;
+  const shown =
+    choice?.kind === "photo"
+      ? choice.previewUrl
+      : choice?.kind === "preset"
+        ? avatarPresetPath(choice.id)
+        : current;
+  const selected = choice ? (choice.kind === "preset" ? choice.id : null) : presetIdFromUrl(current);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBanner(null);
+    setUploading(true);
+    try {
+      const { upload, previewUrl } = await uploadAvatar(file);
+      setChoice({ kind: "photo", previewUrl, key: upload.key });
+    } catch {
+      setBanner(t("editProfile.uploadFailed"));
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  };
+
+  const save = async () => {
+    if (!choice) return onDone();
+    setBanner(null);
+    setBusy(true);
+    try {
+      await clientApi("/v1/me/profile", {
+        method: "PATCH",
+        body: { avatarKey: choice.kind === "photo" ? choice.key : presetAvatarKey(choice.id) },
+        lang,
+      });
+      // The top bar asks the server again, so the new picture shows there too.
+      router.refresh();
+      onDone();
+    } catch (error) {
+      setBanner(t(describeApiError(error).key));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-[520px]">
+      <h1 className="mt-lg text-title text-text-1">{t("onboarding.photo.title")}</h1>
+      <p className="mb-xl mt-sm text-subtitle text-text-3">{t("onboarding.photo.subtitle")}</p>
+      {banner ? <Notice kind="error">{banner}</Notice> : null}
+      <div className="flex flex-col items-center gap-lg">
+        <SellerAvatar url={shown} name={viewer?.username ?? viewer?.name ?? ""} size={120} />
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          disabled={uploading}
+          className={cn(outlineButton, "disabled:opacity-40")}
+        >
+          {uploading ? t("editProfile.uploading") : t("onboarding.photo.upload")}
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => void pick(e.target.files?.[0])}
+        />
+      </div>
+      <p className="mt-lg flex items-start gap-sm rounded-control border border-border bg-accent-tint p-md text-body-sm text-primary">
+        <Info size={18} aria-hidden className="mt-px shrink-0" />
+        {t("onboarding.photo.tip")}
+      </p>
+      <div className="mt-xl">
+        <AvatarChoices selected={selected} onSelect={(id) => setChoice({ kind: "preset", id })} />
+      </div>
+      <button
+        type="button"
+        onClick={save}
+        disabled={uploading || busy}
+        className={cn(primaryButton, "mt-xl")}
+      >
+        {t("onboarding.continue")}
+      </button>
+    </div>
   );
 }
 

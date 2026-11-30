@@ -2,6 +2,7 @@ export * from "./admin.js";
 export * from "./admin-upload.js";
 export * from "./auth.js";
 export * from "./auth-errors.js";
+export * from "./avatars.js";
 export * from "./bidi.js";
 export * from "./brand-match.js";
 export * from "./browse-tiles.js";
