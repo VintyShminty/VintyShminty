@@ -347,6 +347,13 @@
         "id": "contact",
         "heading": "Say hello",
         "blocks": ["Ideas, questions or a problem? Write to vintyshminty@gmail.com. A real person reads it."]
+      },
+      {
+        "id": "credits",
+        "heading": "Thanks",
+        "blocks": [
+          "The characters you can pick as a profile picture are based on Personas by Draftbit (personas.draftbit.com), shared under the Creative Commons Attribution 4.0 licence. We chose the friendliest faces and gave them our own colours."
+        ]
       }
     ]
   }

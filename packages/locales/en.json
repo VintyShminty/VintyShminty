@@ -1690,6 +1690,14 @@
       "firstName": "First name",
       "firstNameHint": "Only you see this"
     },
+    "photo": {
+      "title": "Add a profile picture",
+      "subtitle": "Upload a photo of yourself or choose a character. You can add a photo any time in your profile",
+      "upload": "Upload a photo",
+      "tip": "Tip: a real photo helps buyers trust you as a seller",
+      "orCharacter": "Or choose a character",
+      "character": "Character {{number}}"
+    },
     "shopFor": {
       "title": "What do you shop for?",
       "subtitle": "Pick as many as you like and we will show those first",

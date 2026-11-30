@@ -347,6 +347,13 @@
         "id": "contact",
         "heading": "בואו נגיד שלום",
         "blocks": ["רעיונות, שאלות או בעיה? כתבו ל-vintyshminty@gmail.com. אדם אמיתי קורא."]
+      },
+      {
+        "id": "credits",
+        "heading": "תודות",
+        "blocks": [
+          "הדמויות שאפשר לבחור כתמונת פרופיל מבוססות על Personas של Draftbit (personas.draftbit.com), ששותפו ברישיון Creative Commons ייחוס 4.0. בחרנו את הפרצופים הכי חמודים ונתנו להם את הצבעים שלנו."
+        ]
       }
     ]
   }

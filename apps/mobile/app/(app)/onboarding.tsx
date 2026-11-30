@@ -12,6 +12,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 import { FormInput } from "@/components/form-input";
+import { PhotoStep } from "@/components/onboarding/photo-step";
 import { SizesStep } from "@/components/onboarding/sizes-step";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -27,8 +28,9 @@ import { meQuery, useUpdateProfile } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 /**
- * Three short steps right after sign up, all skippable (D-022): your first name and username, what you shop for,
- * then your sizes. The sizes come as an ink drawing, one picture per step (D-029).
+ * Four short steps right after sign up, all skippable (D-022): your first name and username, a profile picture
+ * (a photo or an illustration, D-070), what you shop for, then your sizes. The sizes come as an ink drawing, one
+ * picture per step (D-029).
  * Shown once for a new account. The shopping answers shape Home from the first day.
  */
 export default function Onboarding() {
@@ -36,7 +38,7 @@ export default function Onboarding() {
   const router = useRouter();
   const { data: session } = authClient.useSession();
   const userId = session?.user.id;
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [picks, setPicks] = useState<OnboardingPick[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
   const savePicks = useSaveOnboardingPicks();
@@ -73,7 +75,7 @@ export default function Onboarding() {
   const next = () => {
     // Picking nothing is the same as skipping: nothing is sent.
     if (picks.length > 0) savePicks.mutate(picks);
-    setStep(3);
+    setStep(4);
   };
 
   const toggle = (pick: OnboardingPick) =>
@@ -83,10 +85,10 @@ export default function Onboarding() {
     <Screen>
       <View className="h-12 flex-row items-center justify-between px-lg">
         <Text variant="bodySmall" className="text-text-3">
-          {t("onboarding.step", { current: step, total: 3 })}
+          {t("onboarding.step", { current: step, total: 4 })}
         </Text>
         <Pressable
-          onPress={step === 3 ? done : () => setStep((step + 1) as 2 | 3)}
+          onPress={step === 4 ? done : () => setStep((step + 1) as 2 | 3 | 4)}
           hitSlop={12}
           role="button"
           accessibilityLabel={t("onboarding.skip")}
@@ -139,6 +141,8 @@ export default function Onboarding() {
           </View>
         </>
       ) : step === 2 ? (
+        <PhotoStep onDone={() => setStep(3)} />
+      ) : step === 3 ? (
         <>
           <ScrollView contentContainerClassName="px-lg pb-xl" showsVerticalScrollIndicator={false}>
             <Text variant="title" className="mt-lg" accessibilityRole="header">

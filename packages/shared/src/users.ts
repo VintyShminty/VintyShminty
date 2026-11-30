@@ -74,7 +74,7 @@ export const updateProfileInputSchema = z
     bio: z.string().trim().max(BIO_MAX, "validation.bio.tooLong").nullable(),
     city: z.string().trim().max(CITY_MAX, "validation.city.tooLong").nullable(),
     countryCode: z.string().length(2),
-    /** Key returned by POST /v1/uploads with purpose avatar. Null removes the photo. */
+    /** Key returned by POST /v1/uploads with purpose avatar, or a chosen illustration ("preset/p01", D-070). Null removes it. */
     avatarKey: z.string().max(300).nullable(),
   })
   .partial();

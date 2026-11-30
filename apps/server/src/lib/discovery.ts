@@ -24,6 +24,7 @@ import {
 } from "@vinty/shared";
 import { and, asc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { avatarUrlFor } from "./avatars.js";
 import { awayNowSql } from "./away.js";
 import { decodeCursor, encodeCursor } from "./cursor.js";
 import { buyerPrice, type ListingRow, toCardPhoto } from "./listings.js";
@@ -411,7 +412,7 @@ export async function loadSellerSummaries(
     result.set(r.id, {
       id: r.id,
       username: r.displayUsername ?? r.username,
-      avatarUrl: r.avatarKey ? storage.publicUrl(r.avatarKey) : null,
+      avatarUrl: avatarUrlFor(storage, r.id, r.avatarKey),
       ratingAverage: r.count > 0 ? Math.round((r.sum / r.count) * 100) / 100 : null,
       reviewCount: r.count,
     });

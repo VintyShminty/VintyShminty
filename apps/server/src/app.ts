@@ -3,6 +3,7 @@ import Fastify from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import type { Env } from "./env.js";
 import { AiMeter } from "./lib/ai-cost.js";
+import { setAvatarServerUrl } from "./lib/avatars.js";
 import { type CaptchaChecker, createCaptchaChecker } from "./lib/captcha.js";
 import {
   type ChatCheckReader,
@@ -49,6 +50,7 @@ import addressRoutes from "./routes/addresses.js";
 import adminRoutes from "./routes/admin.js";
 import authErrorRoutes from "./routes/auth-error.js";
 import authProvidersRoutes from "./routes/auth-providers.js";
+import avatarRoutes from "./routes/avatars.js";
 import bumpRoutes from "./routes/bumps.js";
 import bundleRoutes from "./routes/bundles.js";
 import discoveryRoutes from "./routes/discovery.js";
@@ -127,6 +129,7 @@ export async function buildApp({
     trustProxy: Boolean(env.VERCEL),
   }).withTypeProvider<ZodTypeProvider>();
 
+  setAvatarServerUrl(env.BETTER_AUTH_URL);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -134,6 +137,7 @@ export async function buildApp({
   await app.register(securityPlugin, { env });
   await app.register(dbPlugin, { database });
   await app.register(healthRoutes);
+  await app.register(avatarRoutes);
   await app.register(authProvidersRoutes, { env });
   await app.register(authErrorRoutes, { env });
   await app.register(captchaPlugin, { checker: captchaChecker ?? createCaptchaChecker(env) });

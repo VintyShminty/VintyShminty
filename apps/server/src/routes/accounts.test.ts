@@ -1,5 +1,5 @@
 import { profiles, sessions, userSettings, users } from "@vinty/db";
-import { USERNAME_MAX, usernameSchema } from "@vinty/shared";
+import { presetAvatarKey, presetForUser, presetIdFromUrl, USERNAME_MAX, usernameSchema } from "@vinty/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -416,6 +416,29 @@ describe.skipIf(!databaseUrl)("accounts", () => {
         payload: { avatarKey: "avatars/someone-else/pic.jpg" },
       });
       expect(res.statusCode).toBe(400);
+    });
+
+    it("gives a new person an illustration and lets them choose another (D-070)", async () => {
+      const { token, body } = await signUp(newPerson("ill"));
+      const me = await ctx.app.inject({ method: "GET", url: "/v1/me", headers: bearer(token) });
+      expect(presetIdFromUrl(me.json().profile.avatarUrl)).toBe(presetForUser(body.user.id));
+
+      const chosen = await ctx.app.inject({
+        method: "PATCH",
+        url: "/v1/me/profile",
+        headers: bearer(token),
+        payload: { avatarKey: presetAvatarKey("p05") },
+      });
+      expect(chosen.statusCode).toBe(200);
+      expect(presetIdFromUrl(chosen.json().profile.avatarUrl)).toBe("p05");
+
+      const unknown = await ctx.app.inject({
+        method: "PATCH",
+        url: "/v1/me/profile",
+        headers: bearer(token),
+        payload: { avatarKey: "preset/p99" },
+      });
+      expect(unknown.statusCode).toBe(400);
     });
 
     it("hands out an upload address under the person's own folder and sets the avatar", async () => {

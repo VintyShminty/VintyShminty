@@ -11,6 +11,7 @@ import {
 import type { Locale, Me, PublicProfile, UserSummary } from "@vinty/shared";
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { avatarUrlFor } from "./avatars.js";
 import { isAway } from "./away.js";
 
 const average = (sum: number, count: number) => (count > 0 ? Math.round((sum / count) * 100) / 100 : null);
@@ -85,7 +86,7 @@ export async function loadPublicProfile(
     id: user.id,
     username: user.displayUsername ?? user.username,
     name: user.name,
-    avatarUrl: profile.avatarKey ? storage.publicUrl(profile.avatarKey) : null,
+    avatarUrl: avatarUrlFor(storage, user.id, profile.avatarKey),
     ratingAverage: member.average,
     reviewCount: member.count,
     bio: profile.bio,

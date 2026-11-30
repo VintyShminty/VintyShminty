@@ -13,6 +13,7 @@ import {
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { avatarUrlFor } from "../lib/avatars.js";
 import { decodeCursor, encodeCursor } from "../lib/cursor.js";
 import { filterConditions, queryCardRows, sortSpec, toCards } from "../lib/discovery.js";
 import { ApiError } from "../lib/errors.js";
@@ -144,7 +145,7 @@ const userRoutes: FastifyPluginAsyncZod = async (app) => {
         reviewer: {
           id: r.review.reviewerId,
           username: r.reviewerDeleted ? null : (r.reviewerUsername ?? r.reviewerHandle),
-          avatarUrl: !r.reviewerDeleted && r.avatarKey ? storage.publicUrl(r.avatarKey) : null,
+          avatarUrl: r.reviewerDeleted ? null : avatarUrlFor(storage, r.review.reviewerId, r.avatarKey),
           ratingAverage:
             r.reviewerCount > 0 ? Math.round((r.reviewerSum / r.reviewerCount) * 100) / 100 : null,
           reviewCount: r.reviewerCount,

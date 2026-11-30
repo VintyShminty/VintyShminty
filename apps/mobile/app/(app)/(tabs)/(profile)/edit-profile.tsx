@@ -1,12 +1,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { BIO_MAX, type EditProfileForm, editProfileFormSchema } from "@vinty/shared";
+import {
+  BIO_MAX,
+  type EditProfileForm,
+  editProfileFormSchema,
+  presetForUser,
+  presetIdFromUrl,
+} from "@vinty/shared";
 import { useRouter } from "expo-router";
 import { AtSign, Camera, Globe } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, View } from "react-native";
+import { presetAvatarUri } from "@/components/avatar-choices";
 import { FormInput } from "@/components/form-input";
 import { LoadError } from "@/components/orders/states";
 import { PlaceSuggestions } from "@/components/place-suggestions";
@@ -54,7 +61,10 @@ export default function EditProfile() {
     );
   }
 
-  const avatarUri = photo === "removed" ? null : (photo?.uri ?? me.profile.avatarUrl);
+  // Without a photo everyone shows an illustration (D-070), so removing one brings back the account's own.
+  const avatarUri =
+    photo === "removed" ? presetAvatarUri(presetForUser(me.id)) : (photo?.uri ?? me.profile.avatarUrl);
+  const hasPhoto = photo !== "removed" && (photo !== null || !presetIdFromUrl(me.profile.avatarUrl));
   const dirty = formState.isDirty || photo !== null;
 
   const changePhoto = async () => {
@@ -124,7 +134,7 @@ export default function EditProfile() {
             <Text variant="bodySmall" weight={700} className="text-primary" role="link" onPress={changePhoto}>
               {uploading ? t("editProfile.uploading") : t("editProfile.changePhoto")}
             </Text>
-            {avatarUri ? (
+            {hasPhoto ? (
               <Text
                 variant="bodySmall"
                 weight={500}

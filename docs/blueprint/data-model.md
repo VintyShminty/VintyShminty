@@ -204,7 +204,7 @@ Used by: Profile (own and other members), item page seller row, member search, I
 |---|---|---|---|
 | `user_id` | uuid | no | primary key. refers to users.id, on delete cascade |
 | `bio` | text | yes |  |
-| `avatar_key` | text | yes | Object key of the avatar photo |
+| `avatar_key` | text | yes | Object key of the avatar photo, or `preset/p01` to `preset/p16` for a chosen illustration (D-070). Null shows the illustration picked from the account id |
 | `country_code` | char(2) | no | default 'IL'. ISO country, IL by default |
 | `city` | text | yes |  |
 | `last_seen_at` | timestamptz | yes | Shown as Last seen on the About tab, hidden when the user turns it off in settings |
