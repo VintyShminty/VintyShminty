@@ -34,9 +34,10 @@ export function TopBar({ lang, viewer }: { lang: Lang; viewer: Viewer | null }) 
         <Link
           href={`/${lang}`}
           aria-label={t("web.nav.homeLink")}
-          className="inline-flex items-center gap-xs text-[23px] font-bold tracking-tight text-text-1"
+          dir="ltr"
+          className="inline-flex items-center gap-sm text-[23px] font-bold tracking-tight text-text-1"
         >
-          <LogoMark className="h-[30px] w-auto text-primary" />
+          <LogoMark className="h-[28px] w-auto text-primary" />
           Basta
         </Link>
         <div className="hidden md:block">

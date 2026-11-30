@@ -1,28 +1,19 @@
 /**
- * The Basta mark (D-046, letter and colour from D-060): a price tag with a bold B, gently tilted, hanging from its string. The colour comes from
- * the text colour around it. The same drawing lives in packages/design/brand/logo-mark.svg and the app icons.
+ * The Basta mark (D-071): a solid B built from three pieces, a tall bar and two rounded blocks. The colour comes from
+ * the text colour around it. The same drawing lives in packages/design/brand/logo-mark.svg and the website icons.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="20 2 66 92"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      viewBox="22 16 54.5 68"
+      fill="currentColor"
       aria-hidden="true"
       focusable="false"
       className={className}
     >
-      <path d="M47 30 Q50 8 78 8" strokeWidth="4" />
-      <g transform="rotate(-8 50 54)">
-        <path d="M30 36 L50 20 L70 36 V82 a4 4 0 0 1 -4 4 H34 a4 4 0 0 1 -4 -4 Z" strokeWidth="5" />
-        <circle cx="50" cy="34" r="4" strokeWidth="5" />
-        <path
-          d="M41 47 V75 M41 47 H50 a6.5 6.5 0 0 1 0 13 H41 M41 60 H51 a7.5 7.5 0 0 1 0 15 H41"
-          strokeWidth="7"
-        />
-      </g>
+      <rect x="22" y="16" width="16" height="68" rx="3" />
+      <path d="M44 16 H57 a14.5 14.5 0 0 1 0 29 H44 Z" />
+      <path d="M44 51 H60 a16.5 16.5 0 0 1 0 33 H44 Z" />
     </svg>
   );
 }
