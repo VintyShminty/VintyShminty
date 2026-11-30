@@ -57,8 +57,11 @@ export function MobileDrawer({ lang, children }: { lang: Lang; children: ReactNo
         className="me-0 ms-auto mb-0 mt-0 h-dvh max-h-dvh w-[min(88vw,360px)] overflow-y-auto border-0 bg-background p-lg text-text-1 backdrop:bg-backdrop md:hidden"
       >
         <div className="flex items-center justify-between pb-md">
-          <span className="inline-flex items-center gap-xs text-[22px] font-extrabold tracking-tight text-primary">
-            <LogoMark className="h-[28px] w-auto" />
+          <span
+            dir="ltr"
+            className="inline-flex items-center gap-sm text-[22px] font-extrabold tracking-tight text-primary"
+          >
+            <LogoMark className="h-[26px] w-auto" />
             Basta
           </span>
           <button

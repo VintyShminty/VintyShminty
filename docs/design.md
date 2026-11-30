@@ -683,6 +683,7 @@ There is no hover on phones. Every hover rule becomes press feedback (D-005).
 ### D-046 : The logo is a gently tilted price tag with a bold Y
 
 - **Superseded in part by D-060:** the letter in the tag is now a bold B and the colours are cobalt.
+- **Superseded by D-071:** the logo is now the stacked B, with no tag. The app icon and start-up screen keep the tag until build 9.
 
 - **Date:** 2026-10-15
 - **Area:** Brand, app icon, website header
@@ -852,6 +853,8 @@ Proposals, not rules, until explicitly promoted above.
 
 ### D-060 : The name is Basta and the colour is Cobalt
 
+- **Superseded in part by D-071:** the logo is now the stacked B, the tag is gone.
+
 - **Date:** 2026-11-17
 - **Area:** Brand: app name, logo, colours, app and website
 - **Status:** Merged, 2026-11-17 (#154).
@@ -959,6 +962,18 @@ Proposals, not rules, until explicitly promoted above.
 - **Trade-off:** The characters are Personas by Draftbit (CC BY 4.0), so the About page carries a credit. The profile editor can upload a photo but not choose another character yet. Deleted people still show the letter.
 - **Implementation:** The 16 pictures are PNG text inside the server (`apps/server/src/lib/avatar-presets.ts`, the recipe is in its header) and served at `/v1/avatars/p01.png` to `p16.png` (`routes/avatars.ts`, cached for a year, allowed on the website's address). A chosen one is saved as the avatar key `preset/p01`, so no table change. `avatarUrlFor` in `lib/avatars.ts` builds every avatar address. Shared rules in `packages/shared/src/avatars.ts`. App: `components/onboarding/photo-step.tsx`, `components/avatar-choices.tsx`. Website: `PhotoStep` in `components/auth/welcome-questions.tsx`, `components/avatar-choices.tsx`. Wording `onboarding.photo` in `packages/locales`, credit in `packages/locales/legal` (About).
 - **References:** D-022 (onboarding), D-029
+
+### D-071 : The logo is the stacked B
+
+- **Date:** 2026-11-30
+- **Area:** Brand, website header, website icons, app icon (at build 9)
+- **Status:** Proposed, waiting for Eden's merge
+- **Decision:** The logo is a solid B built from three separate pieces: a tall bar with rounded corners at the start, and two rounded blocks at the end, the lower one a little wider, with thin gaps between all three. No tag, no string, no tilt. It is drawn in cobalt on light backgrounds and in white on cobalt. On the website it sits in front of the word Basta in the top bar and the phone menu (always B then Basta, in Hebrew too, with an 8px gap), and it is the browser tab icon, the home screen icon and the mark in the sharing preview.
+- **Choice:** Eden picked direction C of `docs/mockups/logo-options.html` over five others drawn from the name (a market stall, the word under an awning, a coat button, a sewn collar label, a market parasol from above) and over keeping the tilted tag.
+- **Rationale:** The tag was drawn for the old name and its thin lines blur at small sizes. The stacked B is the first letter of Basta, reads like folded clothes in a pile, and stays clear at the 16px browser tab size.
+- **Trade-off:** The app icon, the start-up screen and the Android icon keep the tilted tag until the next Xcode build (build 9): they are part of the app's version code (fingerprint), so changing them now would stop over the air updates reaching the builds people have. Redraw `apps/mobile/assets/images` (icon, android icon layers, splash-icon, favicon) with that build, together with the darker cobalt of D-068. A white B on a blue square is a common kind of app icon. It has not yet been checked against the well-known ones, that check must happen before the build 9 app icon, with the name check in `docs/originality.md` G10.
+- **Implementation:** The master drawing is `packages/design/brand/logo-mark.svg`. Website: `apps/web/components/logo-mark.tsx`, `app/icon.png`, `app/apple-icon.png`, `app/opengraph-image.tsx`.
+- **References:** D-046, D-060, D-068
 
 ### D-026 : Welcome turns into Log in and Sign up
 
