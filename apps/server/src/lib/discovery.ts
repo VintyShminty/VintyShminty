@@ -6,6 +6,7 @@ import {
   listingPhotos,
   listings,
   profiles,
+  userSettings,
   userSizes,
   users,
 } from "@vinty/db";
@@ -402,17 +403,19 @@ export async function loadSellerSummaries(
       username: users.username,
       displayUsername: users.displayUsername,
       avatarKey: profiles.avatarKey,
+      shopsFor: userSettings.shopsFor,
       count: profiles.memberReviewCount,
       sum: profiles.memberRatingSum,
     })
     .from(users)
     .innerJoin(profiles, eq(profiles.userId, users.id))
+    .leftJoin(userSettings, eq(userSettings.userId, users.id))
     .where(inArray(users.id, sellerIds));
   for (const r of rows) {
     result.set(r.id, {
       id: r.id,
       username: r.displayUsername ?? r.username,
-      avatarUrl: avatarUrlFor(storage, r.id, r.avatarKey),
+      avatarUrl: avatarUrlFor(storage, r.id, r.avatarKey, r.shopsFor),
       ratingAverage: r.count > 0 ? Math.round((r.sum / r.count) * 100) / 100 : null,
       reviewCount: r.count,
     });

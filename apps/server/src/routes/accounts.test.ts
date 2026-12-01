@@ -1,5 +1,12 @@
 import { profiles, sessions, userSettings, users } from "@vinty/db";
-import { presetAvatarKey, presetForUser, presetIdFromUrl, USERNAME_MAX, usernameSchema } from "@vinty/shared";
+import {
+  AVATAR_PRESETS_WOMEN,
+  presetAvatarKey,
+  presetForUser,
+  presetIdFromUrl,
+  USERNAME_MAX,
+  usernameSchema,
+} from "@vinty/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -422,6 +429,21 @@ describe.skipIf(!databaseUrl)("accounts", () => {
       const { token, body } = await signUp(newPerson("ill"));
       const me = await ctx.app.inject({ method: "GET", url: "/v1/me", headers: bearer(token) });
       expect(presetIdFromUrl(me.json().profile.avatarUrl)).toBe(presetForUser(body.user.id));
+
+      // Shopping for women only gives a woman, also in what others see.
+      const shops = await ctx.app.inject({
+        method: "PUT",
+        url: "/v1/me/personalisation/shops-for",
+        headers: bearer(token),
+        payload: { shopsFor: ["women"] },
+      });
+      expect(shops.statusCode).toBe(200);
+      const matched = presetForUser(body.user.id, ["women"]);
+      expect(AVATAR_PRESETS_WOMEN).toContain(matched);
+      const again = await ctx.app.inject({ method: "GET", url: "/v1/me", headers: bearer(token) });
+      expect(presetIdFromUrl(again.json().profile.avatarUrl)).toBe(matched);
+      const search = await ctx.app.inject({ method: "GET", url: `/v1/users?q=${body.user.username}` });
+      expect(presetIdFromUrl(search.json().items[0].avatarUrl)).toBe(matched);
 
       const chosen = await ctx.app.inject({
         method: "PATCH",

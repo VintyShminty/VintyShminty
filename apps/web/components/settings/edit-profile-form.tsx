@@ -1,11 +1,13 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import {
   avatarPresetPath,
   BIO_MAX,
   editProfileFormSchema,
   presetForUser,
   presetIdFromUrl,
+  shopsForSchema,
 } from "@vinty/shared";
 import { Camera } from "lucide-react";
 import Link from "next/link";
@@ -51,8 +53,14 @@ export function EditProfileForm({
   const [busy, setBusy] = useState(false);
 
   const viewer = useViewer();
+  const shopsFor = useQuery({
+    queryKey: ["shops-for"],
+    queryFn: () => clientApi("/v1/me/personalisation/shops-for", { schema: shopsForSchema }),
+    enabled: viewer !== null,
+    staleTime: 60_000,
+  });
   // Without a photo everyone shows an illustration (D-070), so removing one brings back the account's own.
-  const fallback = viewer ? avatarPresetPath(presetForUser(viewer.id)) : null;
+  const fallback = viewer ? avatarPresetPath(presetForUser(viewer.id, shopsFor.data?.shopsFor)) : null;
   const avatarUrl = photo ? (photo.previewUrl ?? fallback) : initial.avatarUrl;
   const hasPhoto = photo
     ? photo.key !== null

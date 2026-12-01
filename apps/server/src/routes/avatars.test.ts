@@ -1,5 +1,7 @@
 import {
   AVATAR_PRESET_IDS,
+  AVATAR_PRESETS_MEN,
+  AVATAR_PRESETS_WOMEN,
   avatarPresetPath,
   presetAvatarKey,
   presetForUser,
@@ -58,6 +60,23 @@ describe("avatar addresses", () => {
     expect(presetForUser("abc")).toBe(presetForUser("abc"));
     const seen = new Set(Array.from({ length: 200 }, (_, i) => presetForUser(crypto.randomUUID() + i)));
     expect(seen.size).toBeGreaterThan(10);
+  });
+
+  it("matches a woman or a man to the Shopping preferences, and anyone else to the whole set", () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `${crypto.randomUUID()}-${i}`);
+    for (const id of ids) {
+      expect(AVATAR_PRESETS_WOMEN).toContain(presetForUser(id, ["women"]));
+      expect(AVATAR_PRESETS_WOMEN).toContain(presetForUser(id, ["women", "kids"]));
+      expect(AVATAR_PRESETS_MEN).toContain(presetForUser(id, ["men"]));
+      expect(presetForUser(id, ["women", "men"])).toBe(presetForUser(id));
+      expect(presetForUser(id, ["kids"])).toBe(presetForUser(id));
+    }
+    expect(new Set(ids.map((id) => presetForUser(id, ["women"]))).size).toBe(AVATAR_PRESETS_WOMEN.length);
+    expect(presetIdFromUrl(avatarUrlFor(storage, "u1", null, ["men"]))).toBe(presetForUser("u1", ["men"]));
+    // A chosen illustration stays, whatever the preferences.
+    expect(avatarUrlFor(storage, "u1", presetAvatarKey("p01"), ["women"])).toMatch(
+      /\/v1\/avatars\/p01\.png$/,
+    );
   });
 
   it("reads keys and addresses", () => {

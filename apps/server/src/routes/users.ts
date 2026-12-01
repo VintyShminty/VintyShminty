@@ -1,4 +1,4 @@
-import { blocks, follows, listings, profiles, reviews, users } from "@vinty/db";
+import { blocks, follows, listings, profiles, reviews, userSettings, users } from "@vinty/db";
 import {
   errorResponseSchema,
   FOR_SALE_STATUSES,
@@ -109,6 +109,7 @@ const userRoutes: FastifyPluginAsyncZod = async (app) => {
           reviewerUsername: users.displayUsername,
           reviewerHandle: users.username,
           avatarKey: reviewerProfile.avatarKey,
+          shopsFor: userSettings.shopsFor,
           reviewerCount: reviewerProfile.memberReviewCount,
           reviewerSum: reviewerProfile.memberRatingSum,
           reviewerDeleted: reviewerProfile.deletedAt,
@@ -119,6 +120,7 @@ const userRoutes: FastifyPluginAsyncZod = async (app) => {
         .from(reviews)
         .innerJoin(users, eq(users.id, reviews.reviewerId))
         .innerJoin(reviewerProfile, eq(reviewerProfile.userId, reviews.reviewerId))
+        .leftJoin(userSettings, eq(userSettings.userId, reviews.reviewerId))
         .where(
           and(
             eq(reviews.revieweeId, id),
@@ -145,7 +147,9 @@ const userRoutes: FastifyPluginAsyncZod = async (app) => {
         reviewer: {
           id: r.review.reviewerId,
           username: r.reviewerDeleted ? null : (r.reviewerUsername ?? r.reviewerHandle),
-          avatarUrl: r.reviewerDeleted ? null : avatarUrlFor(storage, r.review.reviewerId, r.avatarKey),
+          avatarUrl: r.reviewerDeleted
+            ? null
+            : avatarUrlFor(storage, r.review.reviewerId, r.avatarKey, r.shopsFor),
           ratingAverage:
             r.reviewerCount > 0 ? Math.round((r.reviewerSum / r.reviewerCount) * 100) / 100 : null,
           reviewCount: r.reviewerCount,

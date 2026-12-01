@@ -27,6 +27,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
 import { TopBar } from "@/components/ui/top-bar";
 import { describeApiError } from "@/lib/auth-errors";
+import { shopsForQuery } from "@/lib/feed-queries";
 import { meQuery, useUpdateProfile } from "@/lib/queries";
 import { pickAvatar, uploadAvatar } from "@/lib/upload";
 
@@ -35,6 +36,7 @@ export default function EditProfile() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { data: me, isError, refetch } = useQuery(meQuery());
+  const shopsFor = useQuery(shopsForQuery()).data?.shopsFor;
   const update = useUpdateProfile();
   const [banner, setBanner] = useState<string | null>(null);
   // The photo is uploaded as soon as it is picked. It is saved on the profile with the Save button.
@@ -63,7 +65,9 @@ export default function EditProfile() {
 
   // Without a photo everyone shows an illustration (D-070), so removing one brings back the account's own.
   const avatarUri =
-    photo === "removed" ? presetAvatarUri(presetForUser(me.id)) : (photo?.uri ?? me.profile.avatarUrl);
+    photo === "removed"
+      ? presetAvatarUri(presetForUser(me.id, shopsFor))
+      : (photo?.uri ?? me.profile.avatarUrl);
   const hasPhoto = photo !== "removed" && (photo !== null || !presetIdFromUrl(me.profile.avatarUrl));
   const dirty = formState.isDirty || photo !== null;
 
