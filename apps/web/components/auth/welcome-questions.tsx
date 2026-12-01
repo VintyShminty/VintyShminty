@@ -4,6 +4,7 @@ import {
   type AvatarPresetId,
   avatarPresetPath,
   FIGURE_FILE,
+  meSchema,
   ONBOARDING_PICKS,
   type OnboardingPick,
   PERSONALISATION_SIZES_MAX,
@@ -41,8 +42,8 @@ const ghostButton =
   "inline-flex h-12 w-full items-center justify-center rounded-control px-lg text-body font-semibold text-text-2 hover:bg-pressed";
 
 /**
- * The short questions right after sign up, all skippable (D-022): a profile picture (a photo or an illustration,
- * D-070), what do you shop for, then your sizes with the ink drawings (D-029). Picks and sizes are saved with the same calls as the app. Skipping or finishing marks the
+ * The short questions right after sign up, all skippable (D-022): what do you shop for, a profile picture (a photo or
+ * an illustration matched to that answer, D-070), then your sizes with the ink drawings (D-029). Picks and sizes are saved with the same calls as the app. Skipping or finishing marks the
  * questions as done for this person, so they come only once.
  */
 export function WelcomeQuestions({
@@ -62,6 +63,9 @@ export function WelcomeQuestions({
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [picks, setPicks] = useState<OnboardingPick[]>([]);
+  const [saving, setSaving] = useState(false);
+  // The person's picture after the shopping answer, which can change their illustration (D-070).
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   const done = () => {
@@ -70,11 +74,23 @@ export function WelcomeQuestions({
     router.refresh();
   };
 
-  const toSizes = () => {
-    // Picking nothing is the same as skipping: nothing is sent.
-    if (picks.length > 0)
-      void clientApi("/v1/me/onboarding-picks", { method: "POST", body: { picks }, lang }).catch(() => {});
-    setStep(3);
+  const toPhoto = async () => {
+    // Picking nothing is the same as skipping: nothing is sent. A failed save never holds anyone up.
+    if (picks.length > 0) {
+      setSaving(true);
+      try {
+        await clientApi("/v1/me/onboarding-picks", { method: "POST", body: { picks }, lang });
+        const me = await clientApi("/v1/me", { lang, schema: meSchema });
+        setAvatarUrl(me.profile.avatarUrl);
+        // The top bar asks the server again, so it shows the illustration that matches the answer.
+        router.refresh();
+      } catch (error) {
+        if (process.env.NODE_ENV !== "production") console.warn("Saving the shopping picks failed:", error);
+      } finally {
+        setSaving(false);
+      }
+    }
+    setStep(2);
   };
 
   const toggle = (pick: OnboardingPick) =>
@@ -93,8 +109,6 @@ export function WelcomeQuestions({
         </button>
       </div>
       {step === 1 ? (
-        <PhotoStep lang={lang} onDone={() => setStep(2)} />
-      ) : step === 2 ? (
         <div className="mx-auto max-w-[520px]">
           <h1 ref={heading} className="mt-lg text-title text-text-1">
             {t("onboarding.shopFor.title")}
@@ -127,10 +141,12 @@ export function WelcomeQuestions({
               );
             })}
           </fieldset>
-          <button type="button" onClick={toSizes} className={cn(primaryButton, "mt-xl")}>
+          <button type="button" onClick={toPhoto} disabled={saving} className={cn(primaryButton, "mt-xl")}>
             {t("onboarding.continue")}
           </button>
         </div>
+      ) : step === 2 ? (
+        <PhotoStep lang={lang} avatarUrl={avatarUrl} onDone={() => setStep(3)} />
       ) : (
         <SizesStep lang={lang} picks={picks} groups={groups} savedSizeIds={savedSizeIds} onDone={done} />
       )}
@@ -141,7 +157,15 @@ export function WelcomeQuestions({
 type Choice = { kind: "photo"; previewUrl: string; key: string } | { kind: "preset"; id: AvatarPresetId };
 
 /** Upload a photo or choose an illustration. Skipping keeps the one picked for the account. */
-function PhotoStep({ lang, onDone }: { lang: string; onDone: () => void }) {
+function PhotoStep({
+  lang,
+  avatarUrl,
+  onDone,
+}: {
+  lang: string;
+  avatarUrl: string | null;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const viewer = useViewer();
@@ -151,7 +175,8 @@ function PhotoStep({ lang, onDone }: { lang: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
 
-  const current = viewer?.avatarUrl ?? null;
+  // The page's copy of the person can be from before the shopping answer, so the fresh one wins.
+  const current = avatarUrl ?? viewer?.avatarUrl ?? null;
   const shown =
     choice?.kind === "photo"
       ? choice.previewUrl

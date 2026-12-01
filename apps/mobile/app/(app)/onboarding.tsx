@@ -28,8 +28,8 @@ import { meQuery, useUpdateProfile } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 /**
- * Four short steps right after sign up, all skippable (D-022): your first name and username, a profile picture
- * (a photo or an illustration, D-070), what you shop for, then your sizes. The sizes come as an ink drawing, one
+ * Four short steps right after sign up, all skippable (D-022): your first name and username, what you shop for, a
+ * profile picture (a photo or an illustration, D-070, matched to what you shop for), then your sizes. The sizes come as an ink drawing, one
  * picture per step (D-029).
  * Shown once for a new account. The shopping answers shape Home from the first day.
  */
@@ -72,10 +72,15 @@ export default function Onboarding() {
     }
   });
 
-  const next = () => {
-    // Picking nothing is the same as skipping: nothing is sent.
-    if (picks.length > 0) savePicks.mutate(picks);
-    setStep(4);
+  const next = async () => {
+    // Picking nothing is the same as skipping: nothing is sent. Waiting for the answer lets the next step show the
+    // illustration that matches it. A failed save never holds anyone up.
+    if (picks.length > 0) {
+      await savePicks.mutateAsync(picks).catch((err) => {
+        if (__DEV__) console.warn("Saving the shopping picks failed:", err);
+      });
+    }
+    setStep(3);
   };
 
   const toggle = (pick: OnboardingPick) =>
@@ -141,8 +146,6 @@ export default function Onboarding() {
           </View>
         </>
       ) : step === 2 ? (
-        <PhotoStep onDone={() => setStep(3)} />
-      ) : step === 3 ? (
         <>
           <ScrollView contentContainerClassName="px-lg pb-xl" showsVerticalScrollIndicator={false}>
             <Text variant="title" className="mt-lg" accessibilityRole="header">
@@ -174,11 +177,13 @@ export default function Onboarding() {
             </View>
           </ScrollView>
           <View className="px-lg pb-md">
-            <Button size="lg" onPress={next}>
+            <Button size="lg" loading={savePicks.isPending} onPress={next}>
               <Text>{t("onboarding.continue")}</Text>
             </Button>
           </View>
         </>
+      ) : step === 3 ? (
+        <PhotoStep onDone={() => setStep(4)} />
       ) : (
         <SizesStep picks={picks} onDone={done} />
       )}

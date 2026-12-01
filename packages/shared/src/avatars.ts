@@ -51,15 +51,42 @@ export function avatarPresetPath(id: AvatarPresetId): string {
   return `/v1/avatars/${id}.png`;
 }
 
-/** The illustration someone gets when they chose nothing: always the same one for the same account. */
-export function presetForUser(userId: string): AvatarPresetId {
+// Who each illustration reads as. Three with curly hair (p10, p11, p15) could be either, so they are only in the
+// full set.
+export const AVATAR_PRESETS_WOMEN = [
+  "p02",
+  "p03",
+  "p06",
+  "p07",
+  "p12",
+  "p13",
+  "p16",
+] as const satisfies readonly AvatarPresetId[];
+export const AVATAR_PRESETS_MEN = [
+  "p01",
+  "p04",
+  "p05",
+  "p08",
+  "p09",
+  "p14",
+] as const satisfies readonly AvatarPresetId[];
+
+/**
+ * The illustration someone gets when they chose nothing: always the same one for the same account. Someone who shops
+ * for women only gets a woman, for men only a man (their Shopping preferences), anyone else any of the 16.
+ */
+export function presetForUser(userId: string, shopsFor: readonly string[] = []): AvatarPresetId {
+  const women = shopsFor.includes("women");
+  const men = shopsFor.includes("men");
+  const pool: readonly AvatarPresetId[] =
+    women && !men ? AVATAR_PRESETS_WOMEN : men && !women ? AVATAR_PRESETS_MEN : AVATAR_PRESET_IDS;
   // FNV-1a, a tiny stable hash. The same id always lands on the same picture.
   let hash = 0x811c9dc5;
   for (let i = 0; i < userId.length; i++) {
     hash ^= userId.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return AVATAR_PRESET_IDS[(hash >>> 0) % AVATAR_PRESET_IDS.length] as AvatarPresetId;
+  return pool[(hash >>> 0) % pool.length] as AvatarPresetId;
 }
 
 /** The illustration an avatar address shows, or null when it is an uploaded photo. */

@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
-import { blocks, brands, listings, listingViews, profiles, recentSearches, users } from "@vinty/db";
+import {
+  blocks,
+  brands,
+  listings,
+  listingViews,
+  profiles,
+  recentSearches,
+  userSettings,
+  users,
+} from "@vinty/db";
 import {
   browseCoversQuerySchema,
   browseCoversSchema,
@@ -372,11 +381,13 @@ const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
           username: users.username,
           displayUsername: users.displayUsername,
           avatarKey: profiles.avatarKey,
+          shopsFor: userSettings.shopsFor,
           count: profiles.memberReviewCount,
           sum: profiles.memberRatingSum,
         })
         .from(users)
         .innerJoin(profiles, eq(profiles.userId, users.id))
+        .leftJoin(userSettings, eq(userSettings.userId, users.id))
         .where(
           and(
             sql`lower(${users.username}) like ${`${likeEscape(q.toLowerCase())}%`}`,
@@ -393,7 +404,7 @@ const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
         items: rows.slice(0, limit).map((r) => ({
           id: r.id,
           username: r.displayUsername ?? r.username,
-          avatarUrl: avatarUrlFor(app.storage, r.id, r.avatarKey),
+          avatarUrl: avatarUrlFor(app.storage, r.id, r.avatarKey, r.shopsFor),
           ratingAverage: r.count > 0 ? Math.round((r.sum / r.count) * 100) / 100 : null,
           reviewCount: r.count,
         })),

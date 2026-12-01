@@ -25,7 +25,12 @@ export async function loadPublicProfile(
   viewerId?: string,
 ): Promise<PublicProfile | null> {
   const [row] = await db
-    .select({ user: users, profile: profiles, showLastSeen: userSettings.showLastSeen })
+    .select({
+      user: users,
+      profile: profiles,
+      showLastSeen: userSettings.showLastSeen,
+      shopsFor: userSettings.shopsFor,
+    })
     .from(users)
     .innerJoin(profiles, eq(profiles.userId, users.id))
     .leftJoin(userSettings, eq(userSettings.userId, users.id))
@@ -86,7 +91,7 @@ export async function loadPublicProfile(
     id: user.id,
     username: user.displayUsername ?? user.username,
     name: user.name,
-    avatarUrl: avatarUrlFor(storage, user.id, profile.avatarKey),
+    avatarUrl: avatarUrlFor(storage, user.id, profile.avatarKey, row.shopsFor),
     ratingAverage: member.average,
     reviewCount: member.count,
     bio: profile.bio,
