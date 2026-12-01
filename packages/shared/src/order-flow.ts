@@ -29,10 +29,10 @@ export function offerAmountProblem(
 
 type OfferLike = Pick<Offer, "status" | "expiresAt">;
 
-/** The server turns old offers into expired a little later. A bubble does not wait. */
+/** An accepted offer whose hold ran out shows as expired before the server catches up. Pending offers never run out. */
 export function effectiveOfferStatus(offer: OfferLike, now: number = Date.now()): Offer["status"] {
   const timedOut = new Date(offer.expiresAt).getTime() <= now;
-  return (offer.status === "pending" || offer.status === "accepted") && timedOut ? "expired" : offer.status;
+  return offer.status === "accepted" && timedOut ? "expired" : offer.status;
 }
 
 /** Once the item is sold or an order is paid, old offers are history. */

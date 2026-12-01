@@ -68,14 +68,16 @@ export function isFinalOrderStatus(status: OrderStatus): boolean {
 /** Order statuses that used to hold the listing for the buyer. Nothing is held any more (D-069). */
 export const LISTING_HELD_ORDER_STATUSES: readonly OrderStatus[] = ["pending_payment"];
 
-/** Offer state machine. Only a pending offer can change. */
+/**
+ * Offer state machine. A pending offer never runs out: the other person can answer it days later, and the one who
+ * made it can withdraw it. Only an accepted offer expires, when the buyer does not check out in time.
+ */
 export const OFFER_TRANSITIONS: Readonly<Record<OfferStatus, Partial<Record<OfferEvent, OfferStatus>>>> = {
   pending: {
     accept: "accepted",
     decline: "declined",
     counter: "countered",
     withdraw: "withdrawn",
-    expire: "expired",
   },
   accepted: { expire: "expired" },
   declined: {},

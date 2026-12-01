@@ -9,7 +9,7 @@ import {
   type OfferQuota,
   type OfferStatus,
 } from "@vinty/shared";
-import { and, count, eq, gt, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { isSellerAway } from "./away.js";
 import { ApiError } from "./errors.js";
@@ -157,20 +157,6 @@ export async function createOffer(
   const settings = await loadOrderSettings(app.db);
   const now = new Date();
 
-  // An unanswered offer in this chat whose time is up is expired on the spot, so it never blocks the new one while
-  // the background job has not run yet.
-  const overdue = await app.db
-    .select({ id: offers.id })
-    .from(offers)
-    .where(
-      and(
-        eq(offers.conversationId, conversationId),
-        eq(offers.status, "pending"),
-        lte(offers.expiresAt, now),
-      ),
-    );
-  for (const old of overdue) await expireOffer(app, old.id, now);
-
   let created: { offer: OfferRecord; message: MessageRecord };
   try {
     created = await app.db.transaction(async (tx) => {
@@ -193,6 +179,7 @@ export async function createOffer(
           amountMinor,
           currency: listing.currency,
           listingPriceMinor: listing.priceMinor as number,
+          // A pending offer never runs out. The column cannot be empty and older app copies still read it.
           expiresAt: new Date(now.getTime() + settings.offerExpiryHours * HOUR_MS),
           createdAt: now,
         })
@@ -277,12 +264,6 @@ export async function answerOffer(
 ): Promise<{ offer: Offer; counter: Offer | null }> {
   let offer = await loadOffer(app, offerId, userId);
   const now = new Date();
-
-  // An unanswered offer past its time is expired on the spot, so the answer never races the background job.
-  if (offer.status === "pending" && offer.expiresAt <= now) {
-    await expireOffer(app, offer.id, now);
-    throw new ApiError(409, "invalid_transition", "This offer has expired");
-  }
 
   if (!canOfferTransition(offer.status, answer.event)) {
     throw new ApiError(409, "invalid_transition", `An offer that is ${offer.status} cannot be answered`);
@@ -438,7 +419,7 @@ export async function answerOffer(
 // ---- Expiry ----
 
 /**
- * A pending offer ran out of time, or an accepted one was not checked out in time. With `sold` the offer ends early
+ * An accepted offer was not checked out in time (a pending one never runs out). With `sold` the offer ends early
  * because someone else bought the item, and both people are told that. A hold left over from before D-069 is let go
  * unless an order is still waiting for payment.
  */

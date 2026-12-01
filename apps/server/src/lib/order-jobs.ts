@@ -12,7 +12,6 @@ import { broadcastListingUpdated } from "./thread.js";
 type App = FastifyInstance;
 
 export type JobResult = {
-  offersExpired: number;
   acceptedOffersExpired: number;
   unpaidCancelled: number;
   reservationsReleased: number;
@@ -50,13 +49,12 @@ async function each<T>(app: App, ids: T[], what: string, run: (id: T) => Promise
 }
 
 /**
- * The background work of api.md: expire offers, release items held for checkout, cancel paid orders that were not
- * shipped, complete delivered orders, the pretend delivery, and the review reminders. Safe to run twice at once:
- * every step locks the row it changes and checks again.
+ * The background work of api.md: expire accepted offers, release items held for checkout, cancel paid orders that
+ * were not shipped, complete delivered orders, the pretend delivery, and the review reminders. Safe to run twice at
+ * once: every step locks the row it changes and checks again.
  */
 export async function runOrderJobs(app: App, now = new Date()): Promise<JobResult> {
   const result: JobResult = {
-    offersExpired: 0,
     acceptedOffersExpired: 0,
     unpaidCancelled: 0,
     reservationsReleased: 0,
@@ -70,13 +68,7 @@ export async function runOrderJobs(app: App, now = new Date()): Promise<JobResul
 
   result.awayEnded = await endExpiredAwayMode(app, now);
 
-  const pending = await db
-    .select({ id: offers.id })
-    .from(offers)
-    .where(and(eq(offers.status, "pending"), lte(offers.expiresAt, now)))
-    .limit(BATCH);
-  result.offersExpired = await each(app, pending, "expire offer", (o) => expireOffer(app, o.id, now));
-
+  // Pending offers never run out. Only an accepted offer the buyer did not check out in time ends.
   const accepted = await db
     .select({ id: offers.id })
     .from(offers)

@@ -978,6 +978,17 @@ Proposals, not rules, until explicitly promoted above.
 - **Update 2026-11-30:** The app icon, start-up logo and Android icon layers are redrawn with the stacked B. They must merge only when build 9 is about to be made: once they are on `main`, over the air updates sent from `main` no longer reach build 8. Lookalike check: the B was put next to 57 App Store icons of apps starting with B (Israel and US stores, plus Vinted, Depop and Poshmark). None is a near twin. The nearest in idea are Bitstamp (a B cut by lines, green) and Blogger (a white B on orange), the nearest in colour is Booking (the word Booking on blue). This is a look by eye, not a trademark search (`docs/originality.md` G10).
 - **References:** D-046, D-060, D-068
 
+### D-072 : An offer waiting for an answer never runs out
+
+- **Date:** 2026-12-01
+- **Area:** Offers in chat (app, website and server)
+- **Status:** In review
+- **Decision:** A waiting offer, from the buyer or a seller's counter offer, no longer expires after 48 hours. The other person can accept, decline or counter it days later, and the one who made it can withdraw it at any time. The accepted offer's 24 hour price promise (D-069) still runs out as before.
+- **Rationale:** Eden: a seller may not notice an offer for a few days and should still be able to accept it. The buyer is free to ignore an accepted offer and not buy.
+- **Trade-off:** A chat holds one waiting offer at a time, and nothing clears it any more, so a buyer who wants to offer a new price withdraws the old one first. A waiting offer on an item that has since sold stays in the chat as history with no buttons. Installed phone copies keep hiding the buttons after 48 hours until they get the silent update.
+- **Implementation:** `OFFER_TRANSITIONS` in `packages/shared/src/state-machines.ts` (pending has no `expire`), `effectiveOfferStatus` in `packages/shared/src/order-flow.ts` and the app's `components/chat/offer-bubble.tsx` (only accepted offers time out), `apps/server/src/lib/offers.ts` and `lib/order-jobs.ts` (nothing expires pending offers). The `expires_at` column and the `offer_expiry_hours` setting stay, no longer acted on for pending offers, so no migration.
+- **References:** D-069
+
 ### D-026 : Welcome turns into Log in and Sign up
 
 - **Date:** 2026-10-13
