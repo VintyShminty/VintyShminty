@@ -54,7 +54,6 @@ describe.skipIf(!databaseUrl)("scheduler endpoints", () => {
     });
     expect(Object.keys(res.json())).toEqual(
       expect.arrayContaining([
-        "offersExpired",
         "acceptedOffersExpired",
         "unpaidCancelled",
         "reservationsReleased",

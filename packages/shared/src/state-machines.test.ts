@@ -78,12 +78,12 @@ describe("order state machine", () => {
 });
 
 describe("offer state machine", () => {
-  it("lets a pending offer be accepted, declined, countered, withdrawn or expire", () => {
+  it("lets a pending offer be accepted, declined, countered or withdrawn, and never expire", () => {
     expect(nextOfferStatus("pending", "accept")).toBe("accepted");
     expect(nextOfferStatus("pending", "decline")).toBe("declined");
     expect(nextOfferStatus("pending", "counter")).toBe("countered");
     expect(nextOfferStatus("pending", "withdraw")).toBe("withdrawn");
-    expect(nextOfferStatus("pending", "expire")).toBe("expired");
+    expect(nextOfferStatus("pending", "expire")).toBeNull();
   });
 
   it("lets an accepted offer lapse if the buyer never checks out", () => {
@@ -112,7 +112,8 @@ describe("offer state machine", () => {
     expect(canOfferActorTransition("pending", "accept", "recipient")).toBe(true);
     expect(canOfferActorTransition("pending", "accept", "offerer")).toBe(false);
     expect(canOfferActorTransition("pending", "withdraw", "offerer")).toBe(true);
-    expect(canOfferActorTransition("pending", "expire", "system")).toBe(true);
+    expect(canOfferActorTransition("pending", "expire", "system")).toBe(false);
+    expect(canOfferActorTransition("accepted", "expire", "system")).toBe(true);
   });
 });
 

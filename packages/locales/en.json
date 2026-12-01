@@ -1784,7 +1784,7 @@
       },
       "makeAnOffer": {
         "title": "Making an offer",
-        "body": "Not sure about the price? Tap \"Send your offer\" on the item and send an offer lower than the listed price. You can send up to 15 offers a day, and one at a time in each chat.\n\nThe seller can accept, decline or answer with a new price. If nobody answers, the offer closes after 48 hours.\n\nWhen an offer is accepted you can check out at the agreed price for 24 hours. The item is not held for you, so someone else can still buy it first."
+        "body": "Not sure about the price? Tap \"Send your offer\" on the item and send an offer lower than the listed price. You can send up to 15 offers a day, and one at a time in each chat.\n\nThe seller can accept, decline or answer with a new price. An offer stays open until someone answers it, so the seller can still accept it days later. You can withdraw it at any time.\n\nWhen an offer is accepted you can check out at the agreed price for 24 hours. The item is not held for you, so someone else can still buy it first."
       },
       "covered": {
         "title": "What Coverage is",

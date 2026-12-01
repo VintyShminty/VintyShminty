@@ -12,10 +12,11 @@ describe("offer rules", () => {
     expect(offerAmountProblem(5000, 5000)).toBe("belowPrice");
     expect(offerAmountProblem(4900, 5000)).toBeNull();
   });
-  it("treats a late pending or accepted offer as expired", () => {
+  it("treats a late accepted offer as expired, a pending one never", () => {
     const past = new Date(Date.now() - 1000).toISOString();
     const later = new Date(Date.now() + 60_000).toISOString();
-    expect(effectiveOfferStatus({ status: "pending", expiresAt: past })).toBe("expired");
+    expect(effectiveOfferStatus({ status: "pending", expiresAt: past })).toBe("pending");
+    expect(effectiveOfferStatus({ status: "accepted", expiresAt: past })).toBe("expired");
     expect(effectiveOfferStatus({ status: "declined", expiresAt: past })).toBe("declined");
     expect(effectiveOfferStatus({ status: "accepted", expiresAt: later })).toBe("accepted");
   });

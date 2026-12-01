@@ -10,7 +10,11 @@ export const platformSettingSeed: { key: string; value: unknown; description: st
     value: 15,
     description: "How many offers one buyer may send per rolling 24 hours",
   },
-  { key: "offer_expiry_hours", value: 48, description: "Hours before an unanswered offer expires" },
+  {
+    key: "offer_expiry_hours",
+    value: 48,
+    description: "Fills the expiry field of a new offer. Pending offers never expire, so nothing acts on it",
+  },
   {
     key: "accepted_offer_hold_hours",
     value: 24,

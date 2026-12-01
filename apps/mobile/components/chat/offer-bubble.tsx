@@ -32,10 +32,9 @@ type Props = {
 function OfferBubble({ offer, conversationId, mine, role, closed, onCounter, onBuy }: Props) {
   const { t, i18n } = useTranslation();
   const answer = useAnswerOffer();
-  // The server turns old offers into expired a little later. The bubble does not wait.
+  // An accepted offer whose hold ran out shows as expired before the server catches up. Pending offers never run out.
   const timedOut = new Date(offer.expiresAt).getTime() <= Date.now();
-  const status =
-    (offer.status === "pending" || offer.status === "accepted") && timedOut ? "expired" : offer.status;
+  const status = offer.status === "accepted" && timedOut ? "expired" : offer.status;
   const lower = offer.amountMinor < offer.listingPriceMinor;
 
   const run = (kind: OfferAnswer) =>

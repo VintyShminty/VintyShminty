@@ -943,7 +943,7 @@ Used by: Server rules, the app reads a few (offer limit) from `GET /v1/reference
 | `description` | text | yes |  |
 | `updated_at` | timestamptz | no | default now() |
 
-Seeded keys: `default_currency`, `offer_daily_limit` (15), `offer_expiry_hours` (48), `accepted_offer_hold_hours` (24), `checkout_hold_minutes` (30), `ship_by_days` (5), `auto_complete_hours_after_delivery` (48), `auto_review_rating` (5), `listing_max_photos` (20), `listing_min_price_minor`, `referral_reward_minor`, `referral_min_order_minor`, `bundle_min_items`, `single_market`.
+Seeded keys: `default_currency`, `offer_daily_limit` (15), `offer_expiry_hours` (48, no longer acted on: pending offers never expire), `accepted_offer_hold_hours` (24), `checkout_hold_minutes` (30), `ship_by_days` (5), `auto_complete_hours_after_delivery` (48), `auto_review_rating` (5), `listing_max_photos` (20), `listing_min_price_minor`, `referral_reward_minor`, `referral_min_order_minor`, `bundle_min_items`, `single_market`.
 ## Listings
 
 A listing is one item for sale. There is only ever one of each item, so there is no stock count.
@@ -1376,7 +1376,6 @@ stateDiagram-v2
     pending --> declined : other side declines
     pending --> countered : other side sends a new price
     pending --> withdrawn : sender takes it back
-    pending --> expired : no answer in 48 hours
     accepted --> expired : buyer does not check out in 24 hours
     countered --> [*]
     declined --> [*]
@@ -1408,7 +1407,7 @@ Used by: Make an offer, Conversation thread (offer bubble with Accept, Decline a
 | `currency` | char(3) | no | refers to currencies.code, on delete no action. default 'ILS' |
 | `listing_price_minor` | integer | no | Listing price at the time, to show the discount and the struck-through price |
 | `status` | offer_status | no | default 'pending' |
-| `expires_at` | timestamptz | no | Pending offers expire at this time (a background job moves them to expired) |
+| `expires_at` | timestamptz | no | For an accepted offer, the end of the price promise (a background job moves it to expired). Pending offers never expire (D-072), the value is filled but not acted on |
 | `responded_at` | timestamptz | yes | When the other side answered |
 | `created_at` | timestamptz | no | default now() |
 | `updated_at` | timestamptz | no | default now() |
@@ -2105,7 +2104,7 @@ Rule from CLAUDE.md: any schema change (a table, a column, an index, an enum) up
 - **Buyer protection fee:** 5 percent of the item price, no fixed part, a general placeholder to revisit. Item 2 is closed.
 - **Referral reward:** 50 shekels each, kept for now. Item 3 is closed.
 - **Hebrew search quality:** deferred, not part of the current milestones. Item 4 stays open for later.
-- **Offer and order timings:** offers expire after 48 hours, accepted offer hold 24 hours, checkout hold 30 minutes, 5 days to ship, auto complete 48 hours after delivery, and **15 offers per buyer per day**. Items 9 and 10 are closed except the offer presets.
+- **Offer and order timings:** offers expire after 48 hours (dropped by D-072, a pending offer never expires), accepted offer hold 24 hours, checkout hold 30 minutes, 5 days to ship, auto complete 48 hours after delivery, and **15 offers per buyer per day**. Items 9 and 10 are closed except the offer presets.
 
 
 These need an answer from Eden before or during the milestone named. Each has a default that the schema already assumes.

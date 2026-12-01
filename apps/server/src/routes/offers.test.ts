@@ -2,6 +2,7 @@ import { conversations, listings, messages, notifications, offers } from "@vinty
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { expireOffer } from "../lib/offers.js";
+import { runOrderJobs } from "../lib/order-jobs.js";
 import {
   apiCaller,
   buildTestApp,
@@ -350,34 +351,57 @@ describe.skipIf(!databaseUrl)("offers", () => {
   });
 
   describe("expiry", () => {
-    it("a pending offer past its time cannot be answered and is marked expired", async () => {
-      const { conversationId } = await chatAbout("late");
-      const offer = (await offerOn(conversationId, 5000)).json();
+    // A buyer of their own, so these offers never meet the daily limit of the main one.
+    let late: TestPerson;
+    beforeAll(async () => {
+      late = (await signUpTestUser(ctx, "olate", createdIds)) as TestPerson;
+    });
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 3_600_000);
+
+    it("a pending offer never runs out: the background job leaves it and the seller accepts it days later", async () => {
+      const { conversationId } = await chatAbout("late", late);
+      const offer = (await offerOn(conversationId, 5000, late.token)).json();
       await db()
         .update(offers)
-        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .set({ createdAt: daysAgo(5), expiresAt: daysAgo(3) })
         .where(eq(offers.id, offer.id));
+      expect(await expireOffer(ctx.app, offer.id)).toBe(false);
+      await runOrderJobs(ctx.app);
+      const [still] = await db().select().from(offers).where(eq(offers.id, offer.id));
+      expect(still?.status).toBe("pending");
       const res = await call("POST", `/v1/offers/${offer.id}/accept`, seller.token);
-      expect(res.statusCode).toBe(409);
-      expect(res.json().error.code).toBe("invalid_transition");
-      const [row] = await db().select().from(offers).where(eq(offers.id, offer.id));
-      expect(row?.status).toBe("expired");
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json().status).toBe("accepted");
       const sys = await db()
         .select()
         .from(messages)
         .where(and(eq(messages.conversationId, conversationId), eq(messages.systemEvent, "offer_expired")));
-      expect(sys).toHaveLength(1);
-      const [note] = await db()
+      expect(sys).toHaveLength(0);
+      const notes = await db()
         .select()
         .from(notifications)
         .where(
-          and(
-            eq(notifications.userId, buyer.id),
-            eq(notifications.type, "offer_expired"),
-            eq(notifications.conversationId, conversationId),
-          ),
+          and(eq(notifications.type, "offer_expired"), eq(notifications.conversationId, conversationId)),
         );
-      expect(note).toBeDefined();
+      expect(notes).toHaveLength(0);
+    });
+
+    it("an old pending offer on an item someone else bought cannot be accepted", async () => {
+      const { listingId, conversationId } = await chatAbout("late and sold", late);
+      const offer = (await offerOn(conversationId, 5000, late.token)).json();
+      await db()
+        .update(offers)
+        .set({ expiresAt: daysAgo(3) })
+        .where(eq(offers.id, offer.id));
+      const order = await call("POST", "/v1/orders", other.token, {
+        deliveryMethod: "pickup_point",
+        listingId,
+      });
+      expect(order.statusCode, order.body).toBe(201);
+      expect((await call("POST", `/v1/orders/${order.json().id}/pay`, other.token)).statusCode).toBe(200);
+      const res = await call("POST", `/v1/offers/${offer.id}/accept`, seller.token);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe("listing_unavailable");
     });
 
     it("an accepted offer that is not checked out in time frees the item", async () => {
@@ -395,9 +419,10 @@ describe.skipIf(!databaseUrl)("offers", () => {
       expect(listing).toMatchObject({ status: "active", reservedForUserId: null, reservedUntil: null });
     });
 
-    it("does not expire an offer that is still running", async () => {
+    it("does not expire an accepted offer that is still running", async () => {
       const { conversationId } = await chatAbout("running");
       const offer = (await offerOn(conversationId, 5000)).json();
+      await call("POST", `/v1/offers/${offer.id}/accept`, seller.token);
       expect(await expireOffer(ctx.app, offer.id)).toBe(false);
     });
   });
@@ -443,17 +468,17 @@ describe.skipIf(!databaseUrl)("offers", () => {
       expect((await inboxRow(seller, conversationId)).unread).toBe(true);
     });
 
-    it("an offer whose time is up does not block a new one", async () => {
+    it("an old waiting offer still blocks a new one until it is withdrawn", async () => {
       const { conversationId } = await chatAbout("overdue", fresh);
       const first = (await offerOn(conversationId, 5000, fresh.token)).json();
       await db()
         .update(offers)
         .set({ expiresAt: new Date(Date.now() - 1000) })
         .where(eq(offers.id, first.id));
+      expect((await offerOn(conversationId, 5500, fresh.token)).statusCode).toBe(409);
+      expect((await call("POST", `/v1/offers/${first.id}/withdraw`, fresh.token)).statusCode).toBe(200);
       const second = await offerOn(conversationId, 5500, fresh.token);
       expect(second.statusCode, second.body).toBe(201);
-      const [old] = await db().select().from(offers).where(eq(offers.id, first.id));
-      expect(old?.status).toBe("expired");
     });
 
     it("an accepted offer ends with a note when someone else buys the item at full price", async () => {
