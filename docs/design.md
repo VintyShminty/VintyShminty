@@ -957,7 +957,7 @@ Proposals, not rules, until explicitly promoted above.
 
 - **Date:** 2026-11-30
 - **Area:** Onboarding, profile pictures everywhere (app, website and server)
-- **Status:** Built on `feat/profile-photo-onboarding`, not merged yet
+- **Status:** Merged (PR #192, 2026-11-30). Silent updates sent the same day to iPhone build 8 and the Android build of 2026-11-19
 - **Decision:** Onboarding gets a profile picture step: in the app it is step 2 of 4 (after name and username), on the website step 1 of 3 (the website's welcome questions never had the name step). It offers Upload a photo, a tip ("a real photo helps buyers trust you as a seller") and a grid of 16 illustrated characters to choose from, and it can be skipped. Anyone without a photo now shows one of these characters instead of the grey circle with a letter: the one they chose, or else one picked from their account id, so it never changes. This reaches existing accounts too. Removing a photo in the profile editor brings the character back, and Remove photo only shows for a real photo.
 - **Rationale:** Eden wanted the photo asked for in the first onboarding and a friendlier default than the empty letter circle. He chose the flat illustrated people style, with the odd ones (bald heads, beards, mohawks, caps, pacifiers, winks, sunglasses, heavy glasses) left out. Taking the Google or Apple photo was dropped: Apple never shares one, and Eden preferred two clear choices.
 - **Trade-off:** The characters are Personas by Draftbit (CC BY 4.0), so the About page carries a credit. The profile editor can upload a photo but not choose another character yet. Deleted people still show the letter.
