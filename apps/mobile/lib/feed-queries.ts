@@ -92,10 +92,13 @@ export function useSaveOnboardingPicks() {
   return useMutation({
     mutationFn: (picks: OnboardingPick[]) =>
       api("/v1/me/onboarding-picks", { method: "POST", body: { picks } }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["feed"] });
-      void queryClient.invalidateQueries({ queryKey: ["shops-for"] });
-    },
+    // Waited for, so the photo step after it already shows the illustration that matches the answer (D-070).
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["feed"] }),
+        queryClient.invalidateQueries({ queryKey: ["shops-for"] }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]),
   });
 }
 
@@ -124,7 +127,10 @@ export function useSaveShopsFor() {
     onError: (_err, _picks, context) => {
       if (context?.previous) queryClient.setQueryData(["shops-for"], context.previous);
     },
-    // Home builds a new list with the new groups.
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["feed"] }),
+    // Home builds a new list with the new groups, and an automatic illustration follows the answer (D-070).
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["feed"] });
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
   });
 }
