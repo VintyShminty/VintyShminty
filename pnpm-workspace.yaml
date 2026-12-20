@@ -47,6 +47,16 @@ overrides:
   'node-forge@<1.4.1': ^1.4.1
   # Inside Socket.IO, the live chat on the server: a crafted connection could crash it (GHSA-v775-f652-7rv6).
   'engine.io@<6.6.12': ^6.6.12
+  # Audit fixes (2026-12-20), limited to affected version ranges.
+  # GHSA-cf2h-pxjq-68xw (wildcard compile time).
+  'minimatch@>=11.0.0 <11.0.7': 11.0.8
+  # GHSA-37g9-w4hg-h9qr (WebSocket memory exhaustion). Keep the existing major versions.
+  'ws@>=7.0.0 <7.5.14': 7.5.14
+  'ws@>=8.0.0 <8.23.0': 8.23.2
+  # Windows command injection in Expo's tooling (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f).
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.2
+  # ExcelJS's ZIP reader (GHSA-2756-j7rr-9464).
+  'unzipper@<0.12.5': 0.12.5
 # Accepted audit findings. Each entry needs a reason and a recheck date (docs/playbook/security-and-safety.md).
 # GHSA-vfj7-8cjw-p6xm (braces, high): only reached through Expo's build tooling on the developer machine
 # (Metro file map), never shipped in the app. No patched release exists on npm as of 2026-10-12.
@@ -59,16 +69,10 @@ overrides:
 # on the developer machine (Metro, Expo's command line tool, vite), with patterns we write ourselves. Not in the
 # app bundle, the server bundle or the website build. The advisory names 4.0.8 as the fix but no such release
 # exists on npm as of 2026-11-17 (latest is 4.0.7). Recheck 2026-11-24 and remove once a fixed version is out.
-# GHSA-ghv9-86vm-4v8m (cross-spawn, critical, command injection on Windows when starting batch files): only used by
-# Expo's and React Native's command line tools on the developer machine (a Mac), never on Windows, never in the app,
-# the server or the website. The fix (7.1.0, out 2026-11-28) is younger than the one week minimumReleaseAge, so it
-# cannot be installed yet. Accepted by Eden on 2026-12-01. Recheck 2026-12-05: add the override
-# 'cross-spawn@>=7.0.0 <7.1.0': ^7.1.0 and remove this entry.
 auditConfig:
   ignoreGhsas:
     - GHSA-vfj7-8cjw-p6xm
     - GHSA-qr28-fpjm-wq7f
     - GHSA-fc5q-39xc-vjpf
-    - GHSA-ghv9-86vm-4v8m
 # Transitive dependencies may not come from git or tarball links, only from the registry.
 blockExoticSubdeps: true

@@ -99,7 +99,12 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
       .innerJoin(userSettings, eq(userSettings.userId, users.id))
       .where(eq(users.email, email.toLowerCase()))
       .limit(1);
-    await mailer.send(codeEmail(email, kind, code, pickLocale(row?.language, acceptLanguage)));
+    const locale = pickLocale(row?.language, acceptLanguage);
+    // Older installed apps may not have the signup code screen yet. They can safely finish on the website.
+    const website = webOrigins(env).find((origin) => /^https?:\/\//.test(origin) && URL.canParse(origin));
+    const loginUrl =
+      env.AUTH_REQUIRE_EMAIL_VERIFICATION && website ? new URL(`/${locale}/log-in`, website).href : undefined;
+    await mailer.send(codeEmail(email, kind, code, locale, loginUrl));
   };
 
   /** The provider of the person's most recently used Google or Apple account, if any. */

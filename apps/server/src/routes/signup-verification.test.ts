@@ -58,6 +58,9 @@ describe.skipIf(!databaseUrl)("mandatory email verification and Gmail aliases", 
     expect((await ctx.app.inject({ method: "GET", url: "/v1/me" })).statusCode).toBe(401);
 
     await latestCode(ctx.mailer, email);
+    expect(ctx.mailer.outbox.find((mail) => mail.to === email)?.text).toContain(
+      "http://localhost:3001/en/log-in",
+    );
     const usernameLogin = await ctx.app.inject({
       method: "POST",
       url: "/api/auth/sign-in/username",
