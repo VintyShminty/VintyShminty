@@ -98,6 +98,8 @@ export type AdminUsersPage = z.infer<typeof adminUsersPageSchema>;
 export const setRoleInputSchema = z.object({ role: z.enum(["user", "admin"]) });
 export type SetRoleInput = z.infer<typeof setRoleInputSchema>;
 
+export const setUserBanInputSchema = z.object({ banned: z.boolean() });
+
 // Analytics
 
 export const adminAnalyticsSchema = z.object({

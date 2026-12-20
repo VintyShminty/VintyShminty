@@ -116,6 +116,19 @@ describe("parseEnv in production", () => {
     ).toBe("log");
   });
 
+  it("only allows mandatory verification online with a real email sender", () => {
+    expect(() => parseEnv({ ...good, AUTH_REQUIRE_EMAIL_VERIFICATION: "true" })).toThrow(
+      /AUTH_REQUIRE_EMAIL_VERIFICATION/,
+    );
+    expect(() =>
+      parseEnv({ ...good, MAIL_TRANSPORT: "log", AUTH_REQUIRE_EMAIL_VERIFICATION: "true" }),
+    ).toThrow(/AUTH_REQUIRE_EMAIL_VERIFICATION/);
+    expect(
+      parseEnv({ ...good, MAIL_FROM: "Basta <hello@example.com>", AUTH_REQUIRE_EMAIL_VERIFICATION: "true" })
+        .AUTH_REQUIRE_EMAIL_VERIFICATION,
+    ).toBe(true);
+  });
+
   it("does not ask for any of that on a laptop", () => {
     expect(() => parseEnv({ DATABASE_URL: "postgres://vinty:vinty@localhost:5432/x" })).not.toThrow();
   });

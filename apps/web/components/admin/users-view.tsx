@@ -24,12 +24,14 @@ function UserRow({
   isSelf,
   busy,
   onRole,
+  onBan,
   onDelete,
 }: {
   user: AdminUser;
   isSelf: boolean;
   busy: boolean;
   onRole: (role: "user" | "admin") => void;
+  onBan: () => void;
   onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -69,6 +71,16 @@ function UserRow({
           >
             {isAdmin ? t("admin.users.removeAdmin") : t("admin.users.makeAdmin")}
           </button>
+          {!user.isStandIn ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onBan}
+              className={cn(rowButton, user.banned ? "text-text-1" : "text-error")}
+            >
+              {t(user.banned ? "admin.users.unban" : "admin.users.ban")}
+            </button>
+          ) : null}
           <button type="button" disabled={busy} onClick={onDelete} className={cn(rowButton, "text-error")}>
             {t("admin.users.delete")}
           </button>
@@ -93,7 +105,7 @@ function Tag({ tone, children }: { tone: "primary" | "error" | "warning"; childr
   );
 }
 
-/** Every person, with filter tabs, search, make or remove admin and delete. */
+/** Every person, with filter tabs, search, role, ban and delete actions. */
 export function UsersView() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -103,6 +115,7 @@ export function UsersView() {
   const [search, setSearch] = useState("");
   const q = useDebounced(search.trim(), 300);
   const [toDelete, setToDelete] = useState<AdminUser | null>(null);
+  const [toBan, setToBan] = useState<AdminUser | null>(null);
   const query = useAdminUsers(filter, q);
   const users = query.data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -133,6 +146,19 @@ export function UsersView() {
     },
     onError: (error) => toast(adminErrorText(error, t), "error"),
     onSettled: () => setToDelete(null),
+  });
+
+  const setBan = useMutation({
+    mutationFn: (user: AdminUser) =>
+      clientApi(`/v1/admin/users/${user.id}/ban`, { method: "POST", body: { banned: !user.banned } }),
+    onSuccess: (_, user) => {
+      refresh();
+      toast(
+        t(user.banned ? "admin.users.unbanned" : "admin.users.banned", { name: user.username ?? user.name }),
+      );
+      setToBan(null);
+    },
+    onError: (error) => toast(adminErrorText(error, t), "error"),
   });
 
   return (
@@ -191,8 +217,9 @@ export function UsersView() {
                 key={user.id}
                 user={user}
                 isSelf={user.id === viewer?.id}
-                busy={setRole.isPending || remove.isPending}
+                busy={setRole.isPending || setBan.isPending || remove.isPending}
                 onRole={(role) => setRole.mutate({ user, role })}
+                onBan={() => setToBan(user)}
                 onDelete={() => setToDelete(user)}
               />
             ))}
@@ -212,6 +239,18 @@ export function UsersView() {
         </>
       )}
 
+      <ConfirmDialog
+        open={toBan !== null}
+        title={t(toBan?.banned ? "admin.users.unbanTitle" : "admin.users.banTitle", {
+          name: toBan?.username ?? toBan?.name ?? "",
+        })}
+        body={t(toBan?.banned ? "admin.users.unbanBody" : "admin.users.banBody")}
+        confirmLabel={t(toBan?.banned ? "admin.users.unban" : "admin.users.ban")}
+        destructive={!toBan?.banned}
+        busy={setBan.isPending}
+        onConfirm={() => toBan && setBan.mutate(toBan)}
+        onCancel={() => setToBan(null)}
+      />
       <ConfirmDialog
         open={toDelete !== null}
         title={t("admin.users.deleteTitle", { name: toDelete?.username ?? toDelete?.name ?? "" })}

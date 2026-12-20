@@ -4,6 +4,7 @@ import {
   type AuthProviders,
   describeAuthError,
   OTP_LENGTH,
+  type SignInInput,
   signUpInputSchema,
   verifyCodeInputSchema,
 } from "@vinty/shared";
@@ -20,6 +21,7 @@ import { loginHref, safeNext } from "@/lib/login-links";
 import { markOnboardingPending } from "@/lib/onboarding";
 
 const RESEND_SECONDS = 30;
+type SignupAccount = SignInInput & { signedIn: boolean; userId: string };
 
 /** Sign up with email and password only (D-020), then the 6 digit code from the email, then the two welcome questions. */
 export function SignUpFlow({
@@ -32,16 +34,23 @@ export function SignUpFlow({
   providers: AuthProviders | null;
 }) {
   const { t } = useTranslation();
-  const [email, setEmail] = useState<string | null>(null);
+  const [account, setAccount] = useState<SignupAccount | null>(null);
   return (
     <AuthShell
-      title={email ? t("forgot.titleCode") : t("signUp.title")}
-      subtitle={email ? t("web.auth.confirmSubtitle") : t("signUp.subtitle")}
+      title={account ? t("account.verifyEmail") : t("signUp.title")}
+      subtitle={account ? t("web.auth.confirmSubtitle") : t("signUp.subtitle")}
     >
-      {email ? (
-        <CodeStep lang={lang} next={next} email={email} />
+      {account ? (
+        <EmailCodeStep
+          lang={lang}
+          next={next}
+          credentials={account}
+          alreadySignedIn={account.signedIn}
+          signupUserId={account.userId}
+          onBack={() => setAccount(null)}
+        />
       ) : (
-        <AccountStep lang={lang} next={next} providers={providers} onCreated={setEmail} />
+        <AccountStep lang={lang} next={next} providers={providers} onCreated={setAccount} />
       )}
     </AuthShell>
   );
@@ -56,7 +65,7 @@ function AccountStep({
   lang: string;
   next?: string;
   providers: AuthProviders | null;
-  onCreated: (email: string) => void;
+  onCreated: (account: SignupAccount) => void;
 }) {
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
@@ -77,7 +86,7 @@ function AccountStep({
     if (!check()) return;
     setBusy(true);
     // No name or username here (D-020). The server makes the username from the email.
-    const { data, error } = await getAuthClient().signUp.email({ email, password, name: "" });
+    const { data, error } = await getAuthClient().signUp.email({ email: email.trim(), password, name: "" });
     if (error) {
       const problem = describeAuthError(error);
       if (problem.field === "email" || problem.field === "password") {
@@ -88,9 +97,9 @@ function AccountStep({
       setBusy(false);
       return;
     }
-    // A new account gets the two short questions once, before Home.
-    if (data?.user.id) markOnboardingPending(data.user.id);
-    onCreated(email);
+    // Remember the new account even if confirmation is interrupted and completed later from login.
+    markOnboardingPending(data.user.id);
+    onCreated({ email: email.trim(), password, signedIn: Boolean(data.token), userId: data.user.id });
   }
 
   return (
@@ -132,47 +141,92 @@ function AccountStep({
   );
 }
 
-/** The account exists and is logged in. The server has just emailed a code, here the person confirms the email. */
-function CodeStep({ lang, next, email }: { lang: string; next?: string; email: string }) {
+/** Confirm the emailed code and finish password login. The old server already issued a session at signup. */
+export function EmailCodeStep({
+  lang,
+  next,
+  credentials,
+  alreadySignedIn = false,
+  signupUserId,
+  onBack,
+}: {
+  lang: string;
+  next?: string;
+  credentials: SignInInput;
+  alreadySignedIn?: boolean;
+  signupUserId?: string;
+  onBack: () => void;
+}) {
   const { t } = useTranslation();
+  const { email, password } = credentials;
   const router = useRouter();
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [resending, setResending] = useState(false);
   const { left, restart } = useCountdown(RESEND_SECONDS);
 
-  const toQuestions = () => {
+  const finish = (onboarding: boolean) => {
     const safe = safeNext(next);
-    router.replace(`/${lang}/welcome-questions${safe ? `?next=${encodeURIComponent(safe)}` : ""}`);
+    router.replace(
+      onboarding
+        ? `/${lang}/welcome-questions${safe ? `?next=${encodeURIComponent(safe)}` : ""}`
+        : (safe ?? `/${lang}`),
+    );
     router.refresh();
   };
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setBanner(null);
-    const found = fieldErrors(verifyCodeInputSchema, { otp });
-    setError(found.otp ?? null);
-    if (found.otp) return;
     setBusy(true);
-    const { error: failure } = await getAuthClient().emailOtp.verifyEmail({ email, otp });
-    if (failure) {
-      const problem = describeAuthError(failure);
-      if (problem.field === "otp") setError(problem.key);
-      else setBanner(t(problem.key));
-      setBusy(false);
+    if (!verified) {
+      const found = fieldErrors(verifyCodeInputSchema, { otp });
+      setError(found.otp ?? null);
+      if (found.otp) {
+        setBusy(false);
+        return;
+      }
+      const { error: failure } = await getAuthClient().emailOtp.verifyEmail({
+        email,
+        otp,
+        ...(alreadySignedIn ? {} : { password }),
+      });
+      if (failure) {
+        const problem = describeAuthError(failure);
+        if (problem.field === "otp") setError(problem.key);
+        else setBanner(t(problem.key));
+        setBusy(false);
+        return;
+      }
+      setVerified(true);
+    }
+    if (!alreadySignedIn) {
+      const { data, error: failure } = await getAuthClient().signIn.email({ email, password });
+      if (failure || !data?.user) {
+        setBanner(t(describeAuthError(failure).key));
+        setBusy(false);
+        return;
+      }
+      // Better Auth returns a synthetic user ID when signup matches an existing address.
+      finish(data.user.id === signupUserId);
       return;
     }
-    toQuestions();
+    finish(Boolean(signupUserId));
   }
 
   async function resend() {
+    if (resending) return;
+    setResending(true);
     setBanner(null);
     const { error: failure } = await getAuthClient().emailOtp.sendVerificationOtp({
       email,
       type: "email-verification",
     });
+    setResending(false);
     if (failure) {
       setBanner(t(describeAuthError(failure).key));
       return;
@@ -183,25 +237,33 @@ function CodeStep({ lang, next, email }: { lang: string; next?: string; email: s
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-lg">
-      <Notice kind="info">
-        {resent ? t("forgot.codeResent", { email }) : t("forgot.codeSent", { email })}
+      <Notice kind={verified ? "success" : "info"}>
+        {verified
+          ? t("account.emailVerifiedDone")
+          : t(resent ? "forgot.codeResent" : "forgot.codeSent", { email })}
       </Notice>
       {banner ? <Notice kind="error">{banner}</Notice> : null}
-      <Field
-        label={t("fields.code")}
-        name="otp"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={OTP_LENGTH}
-        autoFocus
-        value={otp}
-        onChange={(value) => setOtp(value.replace(/\D/g, ""))}
-        error={error ? t(error) : undefined}
-      />
-      <SubmitButton busy={busy}>{t("web.auth.confirmButton")}</SubmitButton>
+      {!verified ? (
+        <Field
+          label={t("fields.code")}
+          name="otp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={OTP_LENGTH}
+          autoFocus
+          value={otp}
+          onChange={(value) => setOtp(value.replace(/\D/g, ""))}
+          error={error ? t(error) : undefined}
+        />
+      ) : null}
+      <SubmitButton busy={busy}>{t(verified ? "logIn.submit" : "web.auth.confirmButton")}</SubmitButton>
       <div className="flex flex-col items-center gap-md">
-        <ResendCode left={left} onResend={resend} />
-        <TextButton onClick={toQuestions}>{t("web.auth.confirmLater")}</TextButton>
+        {!verified ? <ResendCode left={left} onResend={resend} /> : null}
+        {alreadySignedIn ? (
+          <TextButton onClick={() => finish(Boolean(signupUserId))}>{t("web.auth.confirmLater")}</TextButton>
+        ) : (
+          <TextButton onClick={onBack}>{t("common.back")}</TextButton>
+        )}
       </div>
     </form>
   );

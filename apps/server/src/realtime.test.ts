@@ -1,4 +1,6 @@
 import type { AddressInfo } from "node:net";
+import { users } from "@vinty/db";
+import { eq } from "drizzle-orm";
 import { io as connect, type Socket } from "socket.io-client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -306,5 +308,23 @@ describe.skipIf(!databaseUrl)("socket layer", () => {
       await pause(150);
       expect(ctx.pusher.sent).toHaveLength(2);
     });
+  });
+
+  it("disconnects a banned person's live chat and refuses their old session", async () => {
+    const admin = await signUpTestUser(ctx, "rtbanadmin", createdIds);
+    const target = await signUpTestUser(ctx, "rtbantarget", createdIds);
+    await ctx.database.db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+    const socket = await connectAs(target.token);
+    const disconnected = new Promise<void>((resolve) => socket.once("disconnect", () => resolve()));
+    const response = await ctx.app.inject({
+      method: "POST",
+      url: `/v1/admin/users/${target.id}/ban`,
+      headers: bearer(admin.token),
+      payload: { banned: true },
+    });
+    expect(response.statusCode).toBe(200);
+    await disconnected;
+    expect(socket.connected).toBe(false);
+    await expect(connectAs(target.token)).rejects.toThrow("unauthenticated");
   });
 });

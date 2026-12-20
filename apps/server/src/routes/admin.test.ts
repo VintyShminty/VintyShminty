@@ -65,6 +65,7 @@ describe.skipIf(!databaseUrl)("admin panel", () => {
     ["GET", "/v1/admin/dashboard"],
     ["GET", "/v1/admin/users"],
     ["POST", "/v1/admin/users/11111111-1111-4111-8111-111111111111/role", { role: "admin" }],
+    ["POST", "/v1/admin/users/11111111-1111-4111-8111-111111111111/ban", { banned: true }],
     ["DELETE", "/v1/admin/users/11111111-1111-4111-8111-111111111111"],
     ["GET", "/v1/admin/analytics"],
     ["GET", "/v1/admin/expenses"],
@@ -175,6 +176,56 @@ describe.skipIf(!databaseUrl)("admin panel", () => {
     );
     expect(audit).toBeDefined();
     expect((await call("DELETE", `/v1/admin/users/${doomed.id}`, admin.token)).statusCode).toBe(404);
+  });
+
+  it("bans and unbans a person without deleting them, revoking every session and auditing both actions", async () => {
+    const target = await signUpTestUser(ctx, "ban", createdIds);
+    const [account] = await db().select({ email: users.email }).from(users).where(eq(users.id, target.id));
+    const login = () =>
+      ctx.app.inject({
+        method: "POST",
+        url: "/api/auth/sign-in/email",
+        payload: { email: account?.email, password: "correct-horse-battery" },
+      });
+    const secondSession = await login();
+    expect(secondSession.statusCode).toBe(200);
+    const secondToken = secondSession.headers["set-auth-token"] as string;
+    const path = `/v1/admin/users/${target.id}/ban`;
+    expect(
+      (await call("POST", `/v1/admin/users/${admin.id}/ban`, admin.token, { banned: true })).statusCode,
+    ).toBe(409);
+    expect((await call("POST", path, admin.token, { banned: "true" })).statusCode).toBe(400);
+    expect(
+      (
+        await call("POST", "/v1/admin/users/11111111-1111-4111-8111-111111111111/ban", admin.token, {
+          banned: true,
+        })
+      ).statusCode,
+    ).toBe(404);
+
+    const banned = await call("POST", path, admin.token, { banned: true });
+    expect(banned.json()).toEqual({ id: target.id, banned: true });
+    expect((await call("GET", "/v1/me", target.token)).statusCode).toBe(401);
+    expect((await call("GET", "/v1/me", secondToken)).statusCode).toBe(401);
+    const blocked = await login();
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().code).toBe("BANNED_USER");
+    const bannedList = await call("GET", `/v1/admin/users?filter=banned&q=${target.username}`, admin.token);
+    expect(bannedList.json().items).toMatchObject([{ id: target.id, banned: true }]);
+
+    const unbanned = await call("POST", path, admin.token, { banned: false });
+    expect(unbanned.json()).toEqual({ id: target.id, banned: false });
+    expect((await call("GET", "/v1/me", target.token)).statusCode).toBe(401);
+    const fresh = await login();
+    expect(fresh.statusCode).toBe(200);
+    expect(fresh.json().user.id).toBe(target.id);
+    expect(
+      (await call("GET", `/v1/admin/users?filter=banned&q=${target.username}`, admin.token)).json().items,
+    ).toEqual([]);
+    const history = await db().select().from(adminActions).where(eq(adminActions.targetId, target.id));
+    expect(history.map((action) => action.action)).toEqual(
+      expect.arrayContaining(["user_banned", "user_unbanned"]),
+    );
   });
 
   it("gives 8 weeks of counts and this month's AI use by action", async () => {

@@ -1,3 +1,4 @@
+import { sessions, users } from "@vinty/db";
 import {
   type ClientToServerEvents,
   type ServerToClientEvents,
@@ -6,6 +7,7 @@ import {
   socketTypingInputSchema,
 } from "@vinty/shared";
 import { fromNodeHeaders } from "better-auth/node";
+import { and, eq, gt } from "drizzle-orm";
 import fp from "fastify-plugin";
 import { Server } from "socket.io";
 import type { z } from "zod";
@@ -16,7 +18,7 @@ import { markRead, requireParty, sendMessage, unreadCounts } from "../lib/messag
 import { createPusher, type Pusher } from "../lib/push.js";
 import { createRealtimeAdapter, type RealtimeAdapter } from "../lib/realtime-adapter.js";
 
-type SocketData = { userId: string };
+type SocketData = { userId: string; sessionId: string };
 type IoServer = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 
 /** What the rest of the server knows about the socket layer. */
@@ -91,8 +93,9 @@ export default fp<MessagingPluginOptions>(
         const session = await app.auth.api.getSession({
           headers: fromNodeHeaders({ authorization: `Bearer ${token}` }),
         });
-        if (!session) return next(new Error("unauthenticated"));
+        if (!session || session.user.banned) return next(new Error("unauthenticated"));
         socket.data.userId = session.user.id;
+        socket.data.sessionId = session.session.id;
         next();
       } catch {
         next(new Error("unauthenticated"));
@@ -125,6 +128,29 @@ export default fp<MessagingPluginOptions>(
     io.on("connection", (socket) => {
       const userId = socket.data.userId;
       void socket.join(`user:${userId}`);
+      // The ban route disconnects the user, but a missed cross-server notification or a racing connection must
+      // never allow an already revoked session to keep sending chat events.
+      socket.use(async (_packet, next) => {
+        try {
+          const [active] = await app.db
+            .select({ id: sessions.id })
+            .from(sessions)
+            .innerJoin(users, eq(sessions.userId, users.id))
+            .where(
+              and(
+                eq(sessions.id, socket.data.sessionId),
+                eq(users.banned, false),
+                gt(sessions.expiresAt, new Date()),
+              ),
+            )
+            .limit(1);
+          if (active) return next();
+        } catch (err) {
+          app.log.warn({ err }, "Could not check the chat session");
+        }
+        next(new Error("unauthenticated"));
+        socket.disconnect(true);
+      });
       // Start the red dots right, in case an event was missed while offline.
       unreadCounts(app, userId).then(
         (counts) => socket.emit("unread:count", counts),

@@ -8,6 +8,7 @@ const CODE_TO_KEY: Record<string, string> = {
   USER_NOT_FOUND: "errors.wrongLogin",
   USER_ALREADY_EXISTS: "errors.emailTaken",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "errors.emailTaken",
+  GMAIL_MAILBOX_ALREADY_EXISTS: "errors.gmailMailboxTaken",
   USERNAME_IS_ALREADY_TAKEN: "validation.username.taken",
   INVALID_USERNAME: "validation.username.characters",
   USERNAME_TOO_SHORT: "validation.username.tooShort",
@@ -42,7 +43,7 @@ export function describeAuthError(error: AuthError): {
     (error.message?.toLowerCase().includes("already in use") ? "errors.emailTaken" : "errors.general");
   const field = key.startsWith("validation.username")
     ? "username"
-    : key === "errors.emailTaken" || key === "validation.email.invalid"
+    : key === "errors.emailTaken" || key === "errors.gmailMailboxTaken" || key === "validation.email.invalid"
       ? "email"
       : key.startsWith("validation.password")
         ? "password"

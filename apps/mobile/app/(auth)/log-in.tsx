@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { TextInput } from "react-native";
 import { View } from "react-native";
 import { AuthSheet } from "@/components/auth-motion";
+import { EmailVerificationForm } from "@/components/email-verification-form";
 import { FormInput } from "@/components/form-input";
 import { SocialButtons } from "@/components/social-buttons";
 import { Banner } from "@/components/ui/banner";
@@ -25,6 +26,7 @@ export default function LogIn() {
   const router = useRouter();
   const params = useLocalSearchParams<{ reset?: string; email?: string }>();
   const [banner, setBanner] = useState<string | null>(null);
+  const [verification, setVerification] = useState<SignInInput | null>(null);
   const passwordRef = useRef<TextInput>(null);
   const support = useBiometricSupport();
   const saved = useSavedLogin();
@@ -42,6 +44,10 @@ export default function LogIn() {
     setBanner(null);
     const { data, error } = await authClient.signIn.email({ email: values.email, password: values.password });
     if (error) {
+      if (error.code === "EMAIL_NOT_VERIFIED") {
+        setVerification(values);
+        return;
+      }
       setBanner(t(describeAuthError(error).key));
       return;
     }
@@ -63,6 +69,10 @@ export default function LogIn() {
     const { error } = await authClient.signIn.email(login);
     setFaceIdBusy(false);
     if (!error) return;
+    if (error.code === "EMAIL_NOT_VERIFIED") {
+      setVerification({ email: login.email, password: login.password });
+      return;
+    }
     if (error.status === 401) {
       // The password changed somewhere else (a reset by email code, another phone). Forget it and ask for the new one.
       forgetLogin();
@@ -80,6 +90,23 @@ export default function LogIn() {
     askedOnce.current = true;
     void logInWithFaceId();
   }, [canUseFaceId]);
+
+  if (verification) {
+    return (
+      <AuthSheet>
+        <ScreenScroll>
+          <Text variant="title" className="mt-lg mb-xl">
+            {t("account.verifyEmail")}
+          </Text>
+          <EmailVerificationForm
+            credentials={verification}
+            onSignedIn={(userId) => notePasswordLogin({ ...verification, userId }, t("lock.prompt"))}
+            onBack={() => setVerification(null)}
+          />
+        </ScreenScroll>
+      </AuthSheet>
+    );
+  }
 
   return (
     <AuthSheet>
