@@ -8,7 +8,7 @@ export async function optionalViewerId(
 ): Promise<string | undefined> {
   try {
     const session = await app.auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
-    return session?.user.id;
+    return session?.user.banned ? undefined : session?.user.id;
   } catch {
     return undefined;
   }

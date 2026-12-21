@@ -1,6 +1,6 @@
 import { LOCALES, USER_ROLES } from "@vinty/shared";
 import { sql } from "drizzle-orm";
-import { boolean, index, pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, pk, ts, updatedAt } from "./_helpers.js";
 
 export const localeEnum = pgEnum("locale", LOCALES);
@@ -20,6 +20,7 @@ export const users = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull().unique(),
     emailVerified: boolean("email_verified").notNull().default(false),
+    signupIpHash: text("signup_ip_hash"),
     image: text("image"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -33,6 +34,11 @@ export const users = pgTable(
     banExpires: ts("ban_expires"),
   },
   (t) => [
+    // Consumer Gmail addresses with dots, plus tags or googlemail.com share one mailbox.
+    uniqueIndex("users_gmail_mailbox_idx")
+      .on(sql`replace(split_part(split_part(lower(${t.email}), '@', 1), '+', 1), '.', '')`)
+      .where(sql`split_part(lower(${t.email}), '@', 2) in ('gmail.com', 'googlemail.com')`),
+    index("users_signup_ip_hash_idx").on(t.signupIpHash),
     // Member search by username prefix (Items / Members tab).
     index("users_username_prefix_idx").on(sql`lower(${t.username}) text_pattern_ops`),
   ],
@@ -54,7 +60,7 @@ export const sessions = pgTable(
     // admin plugin
     impersonatedBy: text("impersonated_by"),
   },
-  (t) => [index("sessions_user_id_idx").on(t.userId)],
+  (t) => [index("sessions_user_id_idx").on(t.userId), index("sessions_ip_address_idx").on(t.ipAddress)],
 );
 
 export const accounts = pgTable(

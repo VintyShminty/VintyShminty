@@ -66,6 +66,19 @@ export function signInMethod(path: string | undefined, lastSocialProvider: strin
   return "email and password";
 }
 
-export const signUpAlertText = (username: string, method: string) =>
-  `🆕 New sign up: ${username} (${method})`;
-export const logInAlertText = (username: string, method: string) => `🔑 Log in: ${username} (${method})`;
+function accountStatus(verified: boolean, otherAccounts: number | null): string {
+  return `\nEmail: ${verified ? "verified" : "unverified"}\nOther accounts from this IP: ${otherAccounts ?? "unknown"}`;
+}
+
+export const signUpAlertText = (
+  username: string,
+  method: string,
+  verified: boolean,
+  otherAccounts: number | null,
+) => `🆕 New sign up: ${username} (${method})${accountStatus(verified, otherAccounts)}`;
+export const logInAlertText = (
+  username: string,
+  method: string,
+  verified: boolean,
+  otherAccounts: number | null,
+) => `🔑 Log in: ${username} (${method})${accountStatus(verified, otherAccounts)}`;

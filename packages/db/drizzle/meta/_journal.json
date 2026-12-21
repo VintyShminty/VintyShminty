@@ -134,6 +134,13 @@
       "when": 1795804950407,
       "tag": "0018_forget_other_groups_once",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797787798296,
+      "tag": "0019_narrow_gargoyle",
+      "breakpoints": true
     }
   ]
 }

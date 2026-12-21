@@ -1,4 +1,12 @@
-import { expenseConfig, expenseItems, expenseMonths, killSwitches, users, verifications } from "@vinty/db";
+import {
+  expenseConfig,
+  expenseItems,
+  expenseMonths,
+  killSwitches,
+  sessions,
+  users,
+  verifications,
+} from "@vinty/db";
 import {
   adminAnalyticsSchema,
   adminDashboardSchema,
@@ -19,6 +27,7 @@ import {
   type KillSwitch,
   killSwitchSchema,
   setRoleInputSchema,
+  setUserBanInputSchema,
   switchInputSchema,
   switchParamsSchema,
 } from "@vinty/shared";
@@ -137,6 +146,52 @@ const adminRoutes: FastifyPluginAsyncZod<{
         });
       });
       return { id, role };
+    },
+  );
+
+  app.post(
+    "/v1/admin/users/:id/ban",
+    {
+      preHandler,
+      config: rateLimit,
+      schema: {
+        params: idParams,
+        body: setUserBanInputSchema,
+        response: { 200: z.object({ id: idSchema, banned: z.boolean() }), ...errors },
+      },
+    },
+    async (request) => {
+      const adminId = adminIdOf(request);
+      const { id } = request.params;
+      const { banned } = request.body;
+      if (id === adminId && banned) throw ApiError.conflict("You cannot ban yourself");
+      await db.transaction(async (tx) => {
+        const [target] = await tx
+          .update(users)
+          .set({
+            banned,
+            banReason: banned ? "Banned by admin" : null,
+            banExpires: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, id))
+          .returning({ username: users.username });
+        if (!target) throw ApiError.notFound("No such person");
+        // The Better Auth admin plugin checks the ban on future logins. Revoke existing sessions in the same transaction.
+        if (banned) await tx.delete(sessions).where(eq(sessions.userId, id));
+        await writeAudit(tx, adminId, banned ? "user_banned" : "user_unbanned", "user", id, {
+          username: target.username,
+        });
+      });
+      if (banned) {
+        // A live chat connection can outlive its login session, so close all devices across the realtime adapter.
+        try {
+          app.realtime.toUser(id).disconnectSockets(true);
+        } catch (err) {
+          app.log.warn({ err, userId: id }, "Could not immediately disconnect a banned user's chat sockets");
+        }
+      }
+      return { id, banned };
     },
   );
 

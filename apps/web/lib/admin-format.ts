@@ -104,6 +104,11 @@ export function describeAction(action: AdminAction, t: TFunction): string {
       return t("admin.actions.userDeleted", {
         name: asText(d.username) ?? asText(d.email) ?? t("admin.actions.aPerson"),
       });
+    case "user_banned":
+    case "user_unbanned":
+      return t(action.action === "user_banned" ? "admin.actions.userBanned" : "admin.actions.userUnbanned", {
+        name: asText(d.username) ?? t("admin.actions.aPerson"),
+      });
     case "admin_granted":
       return t("admin.actions.adminGranted", { name: asText(d.username) ?? t("admin.actions.aPerson") });
     case "expenses_config_saved":

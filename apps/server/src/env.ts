@@ -46,6 +46,11 @@ const envSchema = z
     APP_SCHEME: z.string().default("vinty"),
     /** Auth routes that create or check credentials: allowed requests per minute per IP. */
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+    // Enable after the updated clients and real code delivery have been verified.
+    AUTH_REQUIRE_EMAIL_VERIFICATION: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     GOOGLE_CLIENT_ID: optionalText,
     GOOGLE_CLIENT_SECRET: optionalText,
     APPLE_CLIENT_ID: optionalText,
@@ -167,6 +172,18 @@ const envSchema = z
     }
 
     if (env.NODE_ENV !== "production") return;
+
+    if (
+      env.AUTH_REQUIRE_EMAIL_VERIFICATION &&
+      (env.MAIL_TRANSPORT === "log" ||
+        (env.MAIL_TRANSPORT === "resend" &&
+          (!env.MAIL_FROM || env.MAIL_FROM.toLowerCase().includes("@resend.dev"))))
+    ) {
+      problem(
+        "AUTH_REQUIRE_EMAIL_VERIFICATION",
+        "Email verification needs a real sender that can deliver codes to users",
+      );
+    }
 
     if (env.BETTER_AUTH_SECRET === DEV_AUTH_SECRET) {
       problem("BETTER_AUTH_SECRET", "Set a real BETTER_AUTH_SECRET in production (openssl rand -base64 32)");

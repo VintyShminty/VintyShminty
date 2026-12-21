@@ -72,9 +72,11 @@ describe("alert wording", () => {
   });
 
   it("writes the two messages", () => {
-    expect(signUpAlertText("noa_levi", "Google")).toBe("🆕 New sign up: noa_levi (Google)");
-    expect(logInAlertText("oliver.smith", "email and password")).toBe(
-      "🔑 Log in: oliver.smith (email and password)",
+    expect(signUpAlertText("noa_levi", "Google", true, 2)).toBe(
+      "🆕 New sign up: noa_levi (Google)\nEmail: verified\nOther accounts from this IP: 2",
+    );
+    expect(logInAlertText("oliver.smith", "email and password", false, null)).toBe(
+      "🔑 Log in: oliver.smith (email and password)\nEmail: unverified\nOther accounts from this IP: unknown",
     );
   });
 });

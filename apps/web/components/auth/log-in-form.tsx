@@ -1,11 +1,12 @@
 "use client";
 
-import { type AuthProviders, describeAuthError, signInInputSchema } from "@vinty/shared";
+import { type AuthProviders, describeAuthError, type SignInInput, signInInputSchema } from "@vinty/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field, Notice, SubmitButton } from "@/components/auth/fields";
+import { EmailCodeStep } from "@/components/auth/sign-up-flow";
 import { SocialSlot } from "@/components/auth/social-slot";
 import { getAuthClient } from "@/lib/auth-client";
 import { fieldErrors } from "@/lib/form";
@@ -33,6 +34,7 @@ export function LogInForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(initialError ?? null);
   const [busy, setBusy] = useState(false);
+  const [verification, setVerification] = useState<SignInInput | null>(null);
 
   const check = (values = { email, password }) => {
     const found = fieldErrors(signInInputSchema, values);
@@ -45,8 +47,13 @@ export function LogInForm({
     setBanner(null);
     if (!check()) return;
     setBusy(true);
-    const { error } = await getAuthClient().signIn.email({ email, password });
+    const { error } = await getAuthClient().signIn.email({ email: email.trim(), password });
     if (error) {
+      if (error.code === "EMAIL_NOT_VERIFIED") {
+        setVerification({ email: email.trim(), password });
+        setBusy(false);
+        return;
+      }
       setBanner(t(describeAuthError(error).key));
       setBusy(false);
       return;
@@ -54,6 +61,17 @@ export function LogInForm({
     router.replace(safeNext(next) ?? `/${lang}`);
     // The top bar and the pages read who is logged in on the server, so ask them to look again.
     router.refresh();
+  }
+
+  if (verification) {
+    return (
+      <EmailCodeStep
+        lang={lang}
+        next={next}
+        credentials={verification}
+        onBack={() => setVerification(null)}
+      />
+    );
   }
 
   return (

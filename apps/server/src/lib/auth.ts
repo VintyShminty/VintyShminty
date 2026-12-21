@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expo } from "@better-auth/expo";
 import { waitUntil } from "@vercel/functions";
@@ -22,7 +23,7 @@ import {
   USERNAME_MIN,
 } from "@vinty/shared";
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, bearer, emailOTP, oAuthProxy, username } from "better-auth/plugins";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { type Env, webOrigins } from "../env.js";
@@ -68,6 +69,22 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
   const { apple: appleOn } = socialProvidersOn(env);
   const dev = env.NODE_ENV !== "production";
 
+  // The Fastify auth handler replaces this header with its trusted caller address.
+  const signupIpHash = (ip: string) =>
+    createHmac("sha256", env.BETTER_AUTH_SECRET).update(`signup-ip:${ip}`).digest("hex");
+
+  const sameIpAccounts = async (ip: string | null | undefined, userId: string) => {
+    if (!ip) return null;
+    const [row] = await db.execute<{ count: number }>(sql`
+      select count(*)::int as count from (
+        select id from ${users} where ${users.signupIpHash} = ${signupIpHash(ip)} and ${users.id} <> ${userId}
+        union
+        select ${sessions.userId} from ${sessions} where ${sessions.ipAddress} = ${ip} and ${sessions.userId} <> ${userId} and ${sessions.impersonatedBy} is null
+      ) as matching_accounts
+    `);
+    return row?.count ?? 0;
+  };
+
   const sendCode = async (
     email: string,
     kind: CodeEmailKind,
@@ -82,7 +99,12 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
       .innerJoin(userSettings, eq(userSettings.userId, users.id))
       .where(eq(users.email, email.toLowerCase()))
       .limit(1);
-    await mailer.send(codeEmail(email, kind, code, pickLocale(row?.language, acceptLanguage)));
+    const locale = pickLocale(row?.language, acceptLanguage);
+    // Older installed apps may not have the signup code screen yet. They can safely finish on the website.
+    const website = webOrigins(env).find((origin) => /^https?:\/\//.test(origin) && URL.canParse(origin));
+    const loginUrl =
+      env.AUTH_REQUIRE_EMAIL_VERIFICATION && website ? new URL(`/${locale}/log-in`, website).href : undefined;
+    await mailer.send(codeEmail(email, kind, code, locale, loginUrl));
   };
 
   /** The provider of the person's most recently used Google or Apple account, if any. */
@@ -129,7 +151,14 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
       minPasswordLength: PASSWORD_MIN,
       maxPasswordLength: PASSWORD_MAX,
       autoSignIn: true,
+      requireEmailVerification: env.AUTH_REQUIRE_EMAIL_VERIFICATION,
       revokeSessionsOnPasswordReset: true,
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      // Existing unverified users can recover from a correct password login.
+      sendOnSignIn: env.AUTH_REQUIRE_EMAIL_VERIFICATION,
+      autoSignInAfterVerification: false,
     },
     socialProviders: buildSocialProviders(env),
     // A refused Google or Apple login lands on a friendly page (routes/auth-error.ts) instead of a bare "Not found".
@@ -170,13 +199,25 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
             if (!isLogInPath(path)) return;
             alertOwner(async () => {
               const [user] = await db
-                .select({ username: users.username, name: users.name, createdAt: users.createdAt })
+                .select({
+                  username: users.username,
+                  name: users.name,
+                  createdAt: users.createdAt,
+                  emailVerified: users.emailVerified,
+                })
                 .from(users)
                 .where(eq(users.id, session.userId))
                 .limit(1);
-              if (!user || Date.now() - user.createdAt.getTime() < SIGN_UP_GRACE_MS) return null;
+              if (!user) return null;
+              const verificationLogin = env.AUTH_REQUIRE_EMAIL_VERIFICATION && path === "/sign-in/email";
+              if (!verificationLogin && Date.now() - user.createdAt.getTime() < SIGN_UP_GRACE_MS) return null;
               const method = signInMethod(path, await lastSocialProvider(session.userId));
-              return logInAlertText(user.username ?? user.name, method);
+              return logInAlertText(
+                user.username ?? user.name,
+                method,
+                user.emailVerified,
+                await sameIpAccounts(session.ipAddress, session.userId),
+              );
             });
           },
         },
@@ -186,13 +227,15 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
       // is not a sign up, so only a new person's first sign in method counts.
       account: {
         create: {
-          after: async (account) => {
+          after: async (account, ctx) => {
+            const ip = (ctx?.request?.headers ?? ctx?.headers)?.get("x-forwarded-for");
             alertOwner(async () => {
               const [user] = await db
                 .select({
                   username: users.username,
                   name: users.name,
                   email: users.email,
+                  emailVerified: users.emailVerified,
                   createdAt: users.createdAt,
                 })
                 .from(users)
@@ -210,7 +253,12 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
                 undefined,
                 account.providerId === "credential" ? undefined : account.providerId,
               );
-              return signUpAlertText(user.username ?? user.name, method);
+              return signUpAlertText(
+                user.username ?? user.name,
+                method,
+                user.emailVerified,
+                await sameIpAccounts(ip, account.userId),
+              );
             });
           },
         },
@@ -221,6 +269,25 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
           // made from the email and the person can change it in Edit profile. This runs for every way of
           // creating an account. The username plugin's own hook then normalises it and fills displayUsername.
           before: async (user) => {
+            const [local, domain] = user.email.toLowerCase().split("@");
+            if (domain === "gmail.com" || domain === "googlemail.com") {
+              const mailbox = local?.split("+")[0]?.replaceAll(".", "");
+              const [existing] = await db
+                .select({ id: users.id })
+                .from(users)
+                .where(
+                  and(
+                    sql`split_part(lower(${users.email}), '@', 2) in ('gmail.com', 'googlemail.com')`,
+                    sql`replace(split_part(split_part(lower(${users.email}), '@', 1), '+', 1), '.', '') = ${mailbox}`,
+                  ),
+                )
+                .limit(1);
+              if (existing)
+                throw new APIError("UNPROCESSABLE_ENTITY", {
+                  code: "GMAIL_MAILBOX_ALREADY_EXISTS",
+                  message: "This Gmail mailbox already has an account",
+                });
+            }
             const hasUsername = typeof user.username === "string" && user.username.length > 0;
             const username = hasUsername
               ? (user.username as string)
@@ -241,6 +308,12 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
           after: async (user, ctx) => {
             const headers = ctx?.request?.headers ?? ctx?.headers;
             const language = pickLocale(null, headers?.get("accept-language") ?? null);
+            const ip = headers?.get("x-forwarded-for");
+            if (ip)
+              await db
+                .update(users)
+                .set({ signupIpHash: signupIpHash(ip) })
+                .where(eq(users.id, user.id));
             await db.insert(profiles).values({ userId: user.id }).onConflictDoNothing();
             await db.insert(userSettings).values({ userId: user.id, language }).onConflictDoNothing();
           },
@@ -256,7 +329,7 @@ export function createAuth({ env, db, mailer, ownerAlert }: AuthDeps) {
         expiresIn: 600,
         allowedAttempts: 5,
         storeOTP: "hashed",
-        sendVerificationOnSignUp: true,
+        overrideDefaultEmailVerification: true,
         // Codes confirm an email, reset a password and change an email. They never make a new account: neither the app
         // nor the website signs up that way, and an account made by a code would skip the password and the owner alert.
         disableSignUp: true,

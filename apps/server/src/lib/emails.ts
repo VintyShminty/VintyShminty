@@ -9,6 +9,8 @@ const COPY: Record<
     expires: string;
     ignore: string;
     signOff: string;
+    verificationFallback: string;
+    verificationLink: string;
   }
 > = {
   en: {
@@ -28,6 +30,9 @@ const COPY: Record<
     expires: "The code works for 10 minutes.",
     ignore: "If you did not ask for this, you can ignore this email.",
     signOff: "The Basta team",
+    verificationFallback:
+      "If your app does not show a code field, log in on the Basta website using the same email and password. Enter the newest code there, then return to the app.",
+    verificationLink: "Log in on the website",
   },
   he: {
     "forget-password": {
@@ -46,14 +51,25 @@ const COPY: Record<
     expires: "הקוד תקף ל-10 דקות.",
     ignore: "אם לא ביקשתם את זה, אפשר להתעלם מהאימייל.",
     signOff: "צוות Basta",
+    verificationFallback:
+      "אם האפליקציה אינה מציגה שדה להזנת הקוד, התחברו לאתר של Basta עם אותם אימייל וסיסמה. הזינו שם את הקוד החדש ביותר וחזרו לאפליקציה.",
+    verificationLink: "כניסה לאתר",
   },
 };
 
 /** Email with a 6 digit code. The colours are the Cobalt palette (docs/design.md). */
-export function codeEmail(to: string, kind: CodeEmailKind, code: string, locale: Locale): MailMessage {
+export function codeEmail(
+  to: string,
+  kind: CodeEmailKind,
+  code: string,
+  locale: Locale,
+  verificationLoginUrl?: string,
+): MailMessage {
   const c = COPY[locale];
   const dir = locale === "he" ? "rtl" : "ltr";
-  const text = `${c[kind].intro}\n\n${code}\n\n${c.expires}\n${c.ignore}\n\n${c.signOff}`;
+  const fallback = kind === "email-verification" ? verificationLoginUrl : undefined;
+  const fallbackText = fallback ? `\n\n${c.verificationFallback}\n${fallback}` : "";
+  const text = `${c[kind].intro}\n\n${code}\n\n${c.expires}${fallbackText}\n${c.ignore}\n\n${c.signOff}`;
   const html = `<!doctype html>
 <html dir="${dir}" lang="${locale}">
 <body style="margin:0;padding:24px;background:#F6F8FD;font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1F1D1C;">
@@ -62,6 +78,7 @@ export function codeEmail(to: string, kind: CodeEmailKind, code: string, locale:
     <p style="font-size:16px;line-height:24px;margin:24px 0 16px;">${c[kind].intro}</p>
     <div style="font-size:36px;font-weight:700;letter-spacing:8px;text-align:center;background:#E9EEFA;color:#1E3B8F;border-radius:12px;padding:16px 0;direction:ltr;">${code}</div>
     <p style="font-size:14px;line-height:20px;color:#4A4644;margin:16px 0 0;">${c.expires}<br>${c.ignore}</p>
+    ${fallback ? `<p style="font-size:14px;line-height:20px;color:#4A4644;margin:16px 0 0;">${c.verificationFallback}<br><a href="${fallback}" style="color:#1E3B8F;">${c.verificationLink}</a></p>` : ""}
     <p style="font-size:14px;line-height:20px;color:#4A4644;margin:24px 0 0;">${c.signOff}</p>
   </div>
 </body>

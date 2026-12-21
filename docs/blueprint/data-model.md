@@ -98,6 +98,7 @@ Used by: every screen that shows a person, sign in and onboarding, Settings (Pro
 | `name` | text | no |  |
 | `email` | text | no | Unique |
 | `email_verified` | boolean | no | default false |
+| `signup_ip_hash` | text | yes | Keyed hash of the address seen at signup, used for owner alerts about shared IPs |
 | `image` | text | yes | Photo URL from Google or Apple when they give one |
 | `created_at` | timestamptz | no | default now() |
 | `updated_at` | timestamptz | no | default now() |
@@ -112,10 +113,13 @@ Constraints:
 
 - Unique: (email)
 - Unique: (username)
+- Unique consumer Gmail mailbox, ignoring dots, plus tags and the gmail.com/googlemail.com domain variation. Other mail domains are unchanged.
 
 Indexes:
 
 - `users_username_prefix_idx`: btree on (lower(username) text_pattern_ops)
+- `users_gmail_mailbox_idx`: partial unique expression index for consumer Gmail mailboxes
+- `users_signup_ip_hash_idx`: btree on (`signup_ip_hash`)
 
 A username must be unique and is searched by prefix on the Members tab, which is what `users_username_prefix_idx` is for.
 
@@ -144,6 +148,7 @@ Constraints:
 Indexes:
 
 - `sessions_user_id_idx`: btree on (user_id)
+- `sessions_ip_address_idx`: btree on (ip_address), for counting accounts sharing a recorded IP
 
 ### `accounts`
 

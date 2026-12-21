@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { TextInput } from "react-native";
 import { View } from "react-native";
 import { AuthSheet } from "@/components/auth-motion";
+import { EmailVerificationForm } from "@/components/email-verification-form";
 import { FormInput } from "@/components/form-input";
 import { SocialButtons } from "@/components/social-buttons";
 import { Banner } from "@/components/ui/banner";
@@ -21,6 +22,7 @@ export default function SignUp() {
   const { t } = useTranslation();
   const router = useRouter();
   const [banner, setBanner] = useState<string | null>(null);
+  const [verification, setVerification] = useState<SignUpInput | null>(null);
   const passwordRef = useRef<TextInput>(null);
   const { control, handleSubmit, setError, formState } = useForm<SignUpInput>({
     resolver: zodResolver(signUpInputSchema),
@@ -45,10 +47,28 @@ export default function SignUp() {
       }
       return;
     }
-    // A new account gets the two short questions once, before Home (lib/onboarding.ts).
+    // Remember onboarding even if the person closes the app before confirming their email.
     if (data?.user.id) markOnboardingPending(data.user.id);
+    // Older servers still sign in immediately. The verification rollout returns no session until the code is checked.
+    if (!data?.token) {
+      setVerification(values);
+      return;
+    }
     // Logged in. The app switches to the tabs by itself. No Face ID offer for a brand new account.
   });
+
+  if (verification) {
+    return (
+      <AuthSheet>
+        <ScreenScroll>
+          <Text variant="title" className="mt-lg mb-xl">
+            {t("account.verifyEmail")}
+          </Text>
+          <EmailVerificationForm credentials={verification} onBack={() => setVerification(null)} />
+        </ScreenScroll>
+      </AuthSheet>
+    );
+  }
 
   return (
     <AuthSheet>

@@ -425,6 +425,7 @@ const meRoutes: FastifyPluginAsyncZod = async (app) => {
             name: DELETED_NAME,
             email: `deleted-${userId}@deleted.invalid`,
             emailVerified: false,
+            signupIpHash: null,
             image: null,
             username: null,
             displayUsername: null,

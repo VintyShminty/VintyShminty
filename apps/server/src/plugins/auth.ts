@@ -1,5 +1,7 @@
-import type { Database } from "@vinty/db";
+import { accounts, type Database, users } from "@vinty/db";
+import { PASSWORD_MAX } from "@vinty/shared";
 import { fromNodeHeaders } from "better-auth/node";
+import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import type { Env } from "../env.js";
@@ -56,7 +58,7 @@ export default fp<AuthPluginOptions>(
 
     app.decorate("requireUser", async (request: FastifyRequest) => {
       const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
-      if (!session) throw ApiError.unauthenticated();
+      if (!session || session.user.banned) throw ApiError.unauthenticated();
       request.session = session;
     });
 
@@ -96,7 +98,7 @@ export default fp<AuthPluginOptions>(
         },
         async handler(request, reply) {
           const path = pathOf(request.url);
-          const body = request.body as { email?: unknown } | undefined;
+          const body = request.body as { email?: unknown; password?: unknown } | undefined;
           if (request.method === "POST" && CODE_REQUEST.test(path) && typeof body?.email === "string") {
             const key = body.email.trim().toLowerCase();
             if (!codeLimiter.take(key)) {
@@ -111,6 +113,38 @@ export default fp<AuthPluginOptions>(
           headers.delete(WEB_ORIGIN_HEADER);
           // The real address of the caller, never a value the caller made up.
           headers.set("x-forwarded-for", request.ip);
+          // A signup using somebody else's email must not become verified when its owner later tries to sign up.
+          // A signed-out person needs both the password for that account and the emailed code. Signed-in account settings
+          // still use the existing code-only flow. Better Auth remains responsible for checking the OTP and hashing passwords.
+          if (
+            env.AUTH_REQUIRE_EMAIL_VERIFICATION &&
+            request.method === "POST" &&
+            url.pathname.replace(/\/+$/, "") === "/api/auth/email-otp/verify-email" &&
+            typeof body?.email === "string"
+          ) {
+            const email = body.email.toLowerCase();
+            const session = await auth.api.getSession({ headers });
+            if (session?.user.email.toLowerCase() !== email) {
+              const [credential] = await db
+                .select({ password: accounts.password })
+                .from(accounts)
+                .innerJoin(users, eq(users.id, accounts.userId))
+                .where(and(eq(users.email, email), eq(accounts.providerId, "credential")))
+                .limit(1);
+              const { password } = await auth.$context;
+              if (
+                !credential?.password ||
+                typeof body.password !== "string" ||
+                body.password.length > PASSWORD_MAX ||
+                !(await password.verify({ hash: credential.password, password: body.password }))
+              ) {
+                return reply
+                  .status(401)
+                  .send({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+              }
+            }
+            delete body.password;
+          }
           const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.body !== undefined;
           if (hasBody) {
             // The body is always passed on as JSON, whatever form it arrived in.
