@@ -55,6 +55,9 @@ overrides:
   'ws@>=8.0.0 <8.23.0': 8.23.2
   # Windows command injection in Expo's tooling (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f).
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.2
+  # react-native-svg supplies its own selector adapter. Patch css-select's transitive default adapter
+  # for GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr until css-select updates its dependency.
+  'css-select@5>domutils@<4.1.0': 4.1.0
   # ExcelJS's ZIP reader (GHSA-2756-j7rr-9464).
   'unzipper@<0.12.5': 0.12.5
 # Accepted audit findings. Each entry needs a reason and a recheck date (docs/playbook/security-and-safety.md).

@@ -66,11 +66,13 @@ describe("captcha plugin", () => {
     app = undefined;
   });
 
-  async function build(checker: CaptchaChecker) {
+  async function build(checker: CaptchaChecker, requireSignup = false) {
     app = Fastify();
     await app.register(errorsPlugin);
-    await app.register(captchaPlugin, { checker });
+    await app.register(captchaPlugin, { checker, requireSignup });
     app.post("/api/auth/sign-up/email", async () => ({ ok: true }));
+    app.post("/api/auth/sign-in/email", async () => ({ ok: true }));
+    app.post("/api/auth/email-otp/send-verification-otp", async () => ({ ok: true }));
     app.post("/api/auth/sign-out", async () => ({ ok: true }));
     app.post("/v1/help/ask", async () => ({ ok: true }));
     return app;
@@ -105,6 +107,26 @@ describe("captcha plugin", () => {
       payload: {},
     });
     expect(res.statusCode).toBe(200);
+  });
+
+  it("can require an answer for signup while older apps can log in and request codes", async () => {
+    const checker = createCaptchaChecker(
+      { TURNSTILE_SECRET_KEY: "s", CAPTCHA_REQUIRED: false },
+      fakeCloudflare().impl,
+    );
+    const server = await build(checker, true);
+    const signup = await server.inject({ method: "POST", url: "/api/auth/sign-up/email?x=1" });
+    expect(signup.statusCode).toBe(403);
+    const validSignup = await server.inject({
+      method: "POST",
+      url: "/api/auth/sign-up/email",
+      headers: { "x-captcha-response": "good" },
+    });
+    expect(validSignup.statusCode).toBe(200);
+    const login = await server.inject({ method: "POST", url: "/api/auth/sign-in/email" });
+    expect(login.statusCode).toBe(200);
+    const resend = await server.inject({ method: "POST", url: "/api/auth/email-otp/send-verification-otp" });
+    expect(resend.statusCode).toBe(200);
   });
 
   it("checks Help questions and leaves other calls alone", async () => {

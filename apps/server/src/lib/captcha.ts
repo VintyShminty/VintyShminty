@@ -8,7 +8,12 @@ export type CaptchaVerdict = "pass" | "refuse";
 
 export type CaptchaChecker = {
   enabled: boolean;
-  check(token: string | undefined, ip: string, log: FastifyBaseLogger): Promise<CaptchaVerdict>;
+  check(
+    token: string | undefined,
+    ip: string,
+    log: FastifyBaseLogger,
+    requiredForRoute?: boolean,
+  ): Promise<CaptchaVerdict>;
 };
 
 /**
@@ -24,9 +29,9 @@ export function createCaptchaChecker(
   const secret = env.TURNSTILE_SECRET_KEY;
   return {
     enabled: Boolean(secret),
-    async check(token, ip, log) {
+    async check(token, ip, log, requiredForRoute = false) {
       if (!secret) return "pass";
-      if (!token) return env.CAPTCHA_REQUIRED ? "refuse" : "pass";
+      if (!token) return env.CAPTCHA_REQUIRED || requiredForRoute ? "refuse" : "pass";
       try {
         const response = await fetchImpl(SITEVERIFY_URL, {
           method: "POST",
