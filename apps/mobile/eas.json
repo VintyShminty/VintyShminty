@@ -16,16 +16,14 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://vinty-shminty.vercel.app",
-        "EXPO_PUBLIC_WEB_URL": "https://yadii.shop"
+        "EXPO_PUBLIC_API_URL": "https://vinty-shminty.vercel.app"
       }
     },
     "production": {
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://vinty-shminty.vercel.app",
-        "EXPO_PUBLIC_WEB_URL": "https://yadii.shop"
+        "EXPO_PUBLIC_API_URL": "https://vinty-shminty.vercel.app"
       }
     }
   },
