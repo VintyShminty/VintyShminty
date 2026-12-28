@@ -128,6 +128,12 @@ const envSchema = z
       .default("false")
       .transform((v) => v === "true"),
 
+    // Require a bot check for email sign up while older apps can still sign in and request codes.
+    CAPTCHA_REQUIRE_SIGNUP: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+
     // Google Places (API New) for city and address suggestions. Empty key means no suggestions, typing works as before.
     GOOGLE_MAPS_API_KEY: optionalText,
 

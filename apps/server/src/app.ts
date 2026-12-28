@@ -140,7 +140,10 @@ export async function buildApp({
   await app.register(avatarRoutes);
   await app.register(authProvidersRoutes, { env });
   await app.register(authErrorRoutes, { env });
-  await app.register(captchaPlugin, { checker: captchaChecker ?? createCaptchaChecker(env) });
+  await app.register(captchaPlugin, {
+    checker: captchaChecker ?? createCaptchaChecker(env),
+    requireSignup: env.CAPTCHA_REQUIRE_SIGNUP,
+  });
 
   // Accounts need the query builder. The health tests build the app with a database that only answers ping.
   if (database.db) {
